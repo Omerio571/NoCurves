@@ -42,5 +42,12 @@ export function sectionCompletion(bank: Question[], shelf?: HomeworkShelf) {
       : started
         ? 'In Progress'
         : 'Not Started'
-  return { count, total: regular.length, percent, state, challenge }
+  return {
+    count,
+    total: regular.length,
+    percent,
+    state,
+    challenge,
+    masteryAvailable: Boolean(deadly),
+  }
 }

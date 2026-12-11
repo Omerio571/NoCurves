@@ -93,15 +93,36 @@ export function calculate(
     }
     start('Multiply the second vector by the weight matrix.')
     const mapped = calculate('multiply', c, b)
-    steps.push(...mapped.steps.filter((step) => step.stage !== 'result'))
+    steps.push(
+      ...mapped.steps
+        .filter((step) => step.stage !== 'result')
+        .map((step) => ({
+          ...step,
+          phase: 'Apply the weight matrix',
+          operandFocus: step.operandFocus?.map((focus) => ({
+            ...focus,
+            operand: focus.operand === 0 ? 2 : 1,
+          })),
+        })),
+    )
     const mappedVector = mapped.value.cells.map((row) => row[0])
     steps.push({
+      phase: 'Apply the weight matrix',
+      formula: 'Wv = (' + mappedVector.join(', ') + ')',
       text: 'The new vector Wv incorporates the weights. Take its dot product with the first vector.',
       arrows: [{ label: 'Wv', end: mappedVector }],
       cells: mapped.value.cells,
     })
     const product = calculate('dot', a, mapped.value)
-    steps.push(...product.steps.filter((step) => step.stage !== 'result'))
+    steps.push(
+      ...product.steps
+        .filter((step) => step.stage !== 'result')
+        .map((step) => ({
+          ...step,
+          phase: 'Take the dot product',
+          operandFocus: step.active?.map((row) => ({ operand: 0, row })),
+        })),
+    )
     return finish(product.value, 'Read the weighted inner product.')
   }
   if (a.exact || b?.exact) {
@@ -293,7 +314,12 @@ export function calculate(
     )
     steps.push({
       text: 'Sum the component products to find the dot product.',
-      formula: left.map((v, i) => '(' + v + ' × ' + right[i] + ')').join(' + ') + ' = ' + product,
+      formula:
+        left.map((v, i) => '(' + v + ' × ' + right[i] + ')').join(' + ') +
+        ' = ' +
+        left.map((v, i) => v.mul(right[i])).join(' + ') +
+        ' = ' +
+        product,
     })
     if (op === 'dot') return finish(scalar(product), 'The dot product is a scalar.')
     const lengthSquared = dot(right, right)
@@ -326,6 +352,16 @@ export function calculate(
         'The first matrix needs one column for each row of the second object. Choose matching inner dimensions.',
       )
     start('Pair each row of the first matrix with a column of the second object.')
+    if (b?.kind === 'vector') {
+      steps.push({
+        phase: 'Apply the matrix',
+        text: 'Scale each matrix column by the matching coordinate of the input vector.',
+        arrows: y.map(([factor], column) => ({
+          label: 'Scaled column ' + (column + 1),
+          end: x.map((row) => row[column].mul(factor)),
+        })),
+      })
+    }
     const cells = x.map((row, i) =>
       y[0].map((_, j) => {
         const column = y.map((line) => line[j])
@@ -336,6 +372,10 @@ export function calculate(
             row.map((v, k) => '(' + v + ' × ' + column[k] + ')').join(' + ') + ' = ' + result,
           cells: [row, column],
           active: [0, 1],
+          operandFocus: [
+            { operand: 0, row: i },
+            { operand: 1, column: j },
+          ],
           arrows:
             b!.kind === 'vector'
               ? [
@@ -380,10 +420,23 @@ export function calculate(
           formula: sign + ' (' + v + ') × (' + minor + ')',
           cells: x.slice(1).map((row) => row.filter((_, k) => k !== j)),
           active: [0],
+          operandFocus: [{ operand: 0, row: 0, column: j }],
         })
       })
     }
-    return finish(scalar(result), 'Add the signed contributions to find the determinant.')
+    const measure = x.length === 2 ? 'area' : 'volume'
+    const meaning =
+      x.length < 2
+        ? 'The determinant is the sole entry.'
+        : !result.n
+          ? 'The image collapses, so its ' + measure + ' is zero.'
+          : 'The absolute value is the ' +
+            measure +
+            ' scale. The sign ' +
+            (result.n < 0n
+              ? 'indicates a reversal of orientation.'
+              : 'indicates preserved orientation.')
+    return finish(scalar(result), meaning)
   }
   if (op === 'eigenvalues' || op === 'eigenvectors' || op === 'diagonalize') {
     const { value, explanation } = spectralOperation(op, x, steps)

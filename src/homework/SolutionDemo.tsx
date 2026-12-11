@@ -22,13 +22,23 @@ export type TutorSettings = {
 export function SolutionDemo({ question, tutor }: { question: Question; tutor: TutorSettings }) {
   const [method, setMethod] = useState<ConstructionMethod>('components')
   const demo = useMemo(() => makeDemonstration(question, method), [question, method])
-  const playback = usePlayback(demo.frames.length, 0, (index) =>
-    dialogueStepDuration(demo.frames[index]?.step.text),
+  const playback = usePlayback(
+    demo.frames.length,
+    0,
+    (index) => demo.frames[index]?.holdMs ?? dialogueStepDuration(demo.frames[index]?.step.text),
   )
   const [settings, setSettings] = useState<GraphSettings>()
   const frame = demo.frames[playback.index]
   const scene = useMemo(
-    () => makeGraphScene(question.givens, demo.values, frame?.equation, frame?.step, method, true),
+    () =>
+      makeGraphScene(
+        question.givens,
+        demo.values,
+        frame?.equation,
+        frame?.step,
+        frame?.construction ?? method,
+        true,
+      ),
     [question.givens, demo.values, frame, method],
   )
   const displayStep = useMemo(() => frame && { ...frame.step, text: '' }, [frame])
@@ -96,7 +106,7 @@ export function SolutionDemo({ question, tutor }: { question: Question; tutor: T
                       demo.values,
                       frame.equation,
                       frame.step,
-                      method,
+                      frame.construction ?? method,
                       true,
                     ).fit,
                 )

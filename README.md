@@ -2,21 +2,29 @@
 
 **Linear algebra. Straight to the point.**
 
-No Curves is a local React, TypeScript, and Vite studio. It includes two lessons, a shared interactive workspace, and a Sandbox with individually saved workspaces.
+No Curves is an interactive linear algebra studio built with React, TypeScript, and Vite. It brings lessons, homework, and individually saved Sandbox workspaces into the same mathematical environment.
 
 ## What we're building
 
 No Curves helps students see how a linear algebra calculation changes the geometry. In the current prototype, a student can enter exact values, build an equation, move its inputs on the graph, and replay the calculation a step at a time. The same controls carry across lessons, open-ended experiments, and homework.
 
-Version 0.1.0 focuses on testing that workflow with **Scalars & coordinates** and **Vector addition**. Professor Lambda guides lessons and opens on request for homework hints, walkthroughs, or Sandbox help. The toolbox includes additional linear algebra operations for independent exploration. The [roadmap](ROADMAP.md) tracks future development, and the [changelog](CHANGELOG.md) records what has shipped.
+Version 0.2.0 focuses on making each step of a calculation visible and letting students and teachers organize the material they want to explore. Expand a derivation to follow the exact arithmetic in sync with the graph, compare matrix shapes before and after operations, or build and import modules containing lessons, videos, and homework. The [roadmap](ROADMAP.md) tracks future development, and the [changelog](CHANGELOG.md) records what has shipped.
 
 ## Releases
 
 The source tree includes the app, educational content, and tests. The GitHub release also offers a compiled web ZIP for static hosting. Extract the ZIP and serve the folder containing `index.html` over HTTP. For source development, follow [Run the app](#run-the-app).
 
+## Navigate the studio
+
+Open **Modules** to see lesson and homework progress independently. Open a module to choose a section, then start its lesson or homework in any order. **Full Sandbox** is available directly from the main menu. Move the floating tutor by its handle, resize it from the upper-left corner, or minimize it to a draggable portrait. The app remembers its expanded size and position locally.
+
+## Bring your own modules
+
+Use **Modules → Custom Modules → Import JSON** to preview, validate, and install JSON content. The [module format](MODULE_FORMAT.md), [schema](module.schema.json), [working example](example-module.json), and [creation prompt](MODULE_CREATION_PROMPT.md) document authoring and updates. From an existing module, choose **Add lessons** to build or import one lesson or a set directly into it. A single module file can contain multiple lessons with their own homework sets, up to 200 questions total. Imported content runs locally in the same studio. Choose **Build a module** to write sections, lessons, and questions in the app, or download the AI authoring kit to work from your course materials.
+
 ## Homework
 
-Open **Homework** for the original **Vector Addition** set. It has 10 written, five multiple-choice, and five true-or-false questions. Use the filters to browse by module, section, type, difficulty, or progress. Choose **Open Homework Sandbox** to solve the question with the shared workspace, graph, equation editor, formula library, and playback controls. The workspace starts with the givens. Type a final answer or select a workspace calculation result, then choose **Check answer**. Use **Demonstrate** for a Professor Lambda walkthrough from the original givens. **Return to My Work** restores your workspace, camera, and calculation position. **Reset Question** restores the givens and clears your calculation workspace while retaining your completion credit.
+From **Main Menu**, choose **Modules**, open **Vectors**, then select **Homework** for the original **Vector Addition** set. It has 10 written, five multiple-choice, and five true-or-false questions. Use the filters to browse by module, section, type, difficulty, or progress. Choose a numbered level on the question map to solve it with the shared workspace, graph, equation editor, formula library, and playback controls. The workspace starts with the givens. Type a final answer or select a workspace calculation result, then choose **Check answer**. Use **Demonstrate** for a Professor Lambda walkthrough from the original givens. **Return to My Work** restores your workspace, camera, and calculation position. **Reset Question** restores the givens and clears your calculation workspace while retaining your completion credit.
 
 The bank runs from **Very Easy** through **Deadly**. Regular completion uses 19 questions. The optional Deadly challenge has progressive hints and separate saved credit. Finish all regular questions to earn **Completed**. Solve the challenge as well to earn **Mastered**. A custom written vector question can grade a nonzero perpendicular example against one of its given vectors.
 
@@ -32,8 +40,10 @@ Run `npm test` for the math tests, `npm run lint` for ESLint, `npm run format:ch
 
 ## Use the workspace
 
-- In **Lesson**, use the tutor, shared workspace, and calculation timeline. Turn **Sound on** to start Professor Lambda's synthesized dialogue and adjust **Volume** beside it. **Open in Sandbox** copies the lesson's objects, equations, and graph view. Lesson progress is stored separately.
-- In **Sandbox**, use the workspace selector to load saved work or create a new workspace. The **Objects** toolbox includes variable, identity, and zero presets. **Operations** inserts a calculation and **Formulas** inserts an editable template with notation and an explanation.
+- In **Lesson**, use the tutor, shared workspace, and calculation timeline. Turn **Sound on** to start Professor Lambda's synthesized dialogue and adjust **Volume** beside it. **Open in Sandbox** copies the lesson's objects, equations, and graph view. Lesson progress is stored separately. Use **Worked example** during Demonstrate to compare two visual examples. Each lesson links to an optional public companion video.
+- In **Sandbox**, choose a saved workspace card or create a new workspace from the picker. Categories appear as rows on one page. Scroll the page to move between categories and swipe or use the arrow buttons to move through a row. Use **Move to category** on a card to organize saved work. Each card also has **Rename** and **Delete** controls. The **Objects** toolbox includes variable, identity, and zero presets. **Operations** inserts a calculation and **Formulas** inserts an editable template with notation and an explanation.
+- Expand **Show steps** on an equation to see its formula, substitutions, intermediate calculations, and result. Select a step to move the graph and timeline together. **Include dependencies** plays the selected result’s prerequisites first; **All equations** plays the workspace in dependency order.
+- Drag the handle on an object or equation card to reorder it. You can also focus the handle and use the arrow keys. Choose an equation operation from its dropdown and use **Steps** to inspect its calculation.
 - Edit an operand by selecting a suggested name or typing it. An operand that accepts a scalar can also use an expression such as `x/2`. Define vectors and matrices in the workspace and refer to them by name. Unbound variables remain editable while the calculation waits for values.
 - Use **Manual** to reveal steps at your own pace, or play, pause, navigate the timeline, and change speed. Use **Drag precision** beside the graph view controls to snap edited coordinates to integers or up to three decimal places. The preference is saved across workspaces.
 

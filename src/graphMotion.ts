@@ -17,7 +17,7 @@ export type Plot = {
   showOffset?: boolean
   reference?: boolean
   fit?: boolean
-  role?: 'guide' | 'grid'
+  role?: 'guide' | 'grid' | 'outline'
 }
 
 type Motion = { from: Plot; to: Plot; elapsed: number; duration: number; exiting: boolean }

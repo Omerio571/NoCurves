@@ -302,7 +302,8 @@ export function Graph({
         ].map((plot) => {
           const [endX, endY] = point(plot.coords)
           const scalar = plot.scalar
-          const guide = plot.role === 'guide'
+          const outline = plot.role === 'outline'
+          const guide = plot.role === 'guide' || outline
           const [baseX, baseY] = plot.start ? point(plot.start) : center
           const horizontal = Math.abs(endX - baseX) >= Math.abs(endY - baseY)
           const offsetX = plot.showOffset && !horizontal ? graphStyle.componentTotalOffset : 0
@@ -331,8 +332,8 @@ export function Graph({
                     y2={y}
                     stroke={plot.color}
                     strokeWidth={guide ? graphStyle.guideWidth : graphStyle.vectorWidth}
-                    strokeDasharray={guide ? '6 5' : undefined}
-                    markerEnd={`url(#${prefix + colors.indexOf(plot.color)})`}
+                    strokeDasharray={plot.role === 'guide' ? '6 5' : undefined}
+                    markerEnd={outline ? undefined : `url(#${prefix + colors.indexOf(plot.color)})`}
                   />
                 )}
                 {!guide && (

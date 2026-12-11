@@ -43,20 +43,28 @@ function StepDetail({
 }
 
 export function CalculationPanel({
+  equationName,
   playback,
   length,
   step,
   scalar,
   canReplayAll,
+  canIncludeDependencies,
+  includeDependencies,
+  toggleDependencies,
   replayAll,
   toggleReplayAll,
   demonstration = false,
 }: {
+  equationName?: string
   playback: Playback
   length: number
   step?: Step
   scalar: boolean
   canReplayAll: boolean
+  canIncludeDependencies?: boolean
+  includeDependencies?: boolean
+  toggleDependencies?: () => void
   replayAll: boolean
   toggleReplayAll: () => void
   demonstration?: boolean
@@ -67,6 +75,7 @@ export function CalculationPanel({
       <div className="calculation-heading">
         <span className="section-label">
           {demonstration ? 'Solution steps' : 'Calculation'}{' '}
+          {equationName && <span className="calculation-equation">{equationName}</span>}{' '}
           {length ? (
             <b>
               {index + 1} / {length}
@@ -74,6 +83,11 @@ export function CalculationPanel({
           ) : null}
         </span>
         <div>
+          {canIncludeDependencies && (
+            <button aria-pressed={includeDependencies} onClick={toggleDependencies}>
+              Include dependencies
+            </button>
+          )}
           {canReplayAll && (
             <button aria-pressed={replayAll} onClick={toggleReplayAll}>
               All equations

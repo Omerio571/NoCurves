@@ -1,32 +1,47 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { ComponentProps, PointerEvent } from 'react'
+import type { ComponentProps, KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { Tutor } from './Tutor.tsx'
-import { constrainTutorPosition } from './tutorPosition.ts'
-import type { TutorPosition } from './tutorPosition.ts'
+import { constrainTutorPosition, resizeTutorFromCorner } from './tutorPosition.ts'
+import type { TutorPosition, TutorSize } from './tutorPosition.ts'
 import './floatingTutor.css'
 
 type Props = ComponentProps<typeof Tutor> & {
+  children?: ReactNode
   savedPosition?: TutorPosition
   savePosition: (position: TutorPosition) => void
+  savedSize?: TutorSize
+  saveSize: (position: TutorPosition, size: TutorSize) => void
   minimized: boolean
   setMinimized: (minimized: boolean) => void
 }
 
 export function FloatingTutor({
+  children,
   savedPosition,
   savePosition,
+  savedSize,
+  saveSize,
   minimized,
   setMinimized,
   ...tutor
 }: Props) {
   const panel = useRef<HTMLElement>(null)
-  const drag = useRef<{ pointer: number; x: number; y: number }>(undefined)
+  const drag = useRef<{
+    pointer: number
+    offset: TutorPosition
+    origin: TutorPosition
+    moved: boolean
+  }>(undefined)
+  const dragged = useRef(false)
+  const sizing = useRef<{ pointer: number; start: TutorPosition; rect: DOMRect }>(undefined)
+  const [sizePreview, setSizePreview] = useState<ReturnType<typeof resizeTutorFromCorner>>()
   const [preview, setPreview] = useState<TutorPosition>()
   const [position, setPosition] = useState<TutorPosition>()
   const restore = useRef<HTMLButtonElement>(null)
   const minimize = useRef<HTMLButtonElement>(null)
   const focusAfterToggle = useRef(false)
-  const target = preview ?? savedPosition
+  const target = sizePreview?.position ?? preview ?? savedPosition
+  const size = minimized ? undefined : (sizePreview?.size ?? savedSize)
 
   function clamp(next: TutorPosition) {
     const rect = panel.current?.getBoundingClientRect()
@@ -56,7 +71,7 @@ export function FloatingTutor({
       observer.disconnect()
       window.removeEventListener('resize', resize)
     }
-  }, [target, minimized])
+  }, [target, minimized, size])
 
   useLayoutEffect(() => {
     if (!focusAfterToggle.current) return
@@ -71,20 +86,27 @@ export function FloatingTutor({
   }
 
   function start(event: PointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0 || drag.current) return
+    if (event.button !== 0 || drag.current || sizing.current) return
     const rect = panel.current!.getBoundingClientRect()
+    dragged.current = false
     drag.current = {
       pointer: event.pointerId,
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
+      offset: { x: event.clientX - rect.left, y: event.clientY - rect.top },
+      origin: { x: event.clientX, y: event.clientY },
+      moved: false,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   function move(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current
-    if (current?.pointer === event.pointerId) {
-      setPreview(clamp({ x: event.clientX - current.x, y: event.clientY - current.y }))
+    if (current?.pointer !== event.pointerId) return
+    current.moved ||=
+      Math.hypot(event.clientX - current.origin.x, event.clientY - current.origin.y) >= 5
+    if (current.moved) {
+      setPreview(
+        clamp({ x: event.clientX - current.offset.x, y: event.clientY - current.offset.y }),
+      )
     }
   }
 
@@ -93,8 +115,48 @@ export function FloatingTutor({
     if (current?.pointer !== event.pointerId) return
     drag.current = undefined
     setPreview(undefined)
-    if (!canceled)
-      savePosition(clamp({ x: event.clientX - current.x, y: event.clientY - current.y }))
+    dragged.current = current.moved
+    if (!canceled && current.moved)
+      savePosition(
+        clamp({ x: event.clientX - current.offset.x, y: event.clientY - current.offset.y }),
+      )
+  }
+
+  function moveWithKeys(event: KeyboardEvent<HTMLButtonElement>) {
+    const offset = {
+      ArrowLeft: [-16, 0],
+      ArrowRight: [16, 0],
+      ArrowUp: [0, -16],
+      ArrowDown: [0, 16],
+    }[event.key]
+    if (!offset || !position) return
+    event.preventDefault()
+    savePosition(clamp({ x: position.x + offset[0], y: position.y + offset[1] }))
+  }
+
+  function resized(rect: DOMRect, width: number, height: number) {
+    return resizeTutorFromCorner({ x: rect.right, y: rect.bottom }, { width, height })
+  }
+
+  function resizePointer(event: PointerEvent<HTMLButtonElement>, done = false) {
+    const current = sizing.current
+    if (current?.pointer !== event.pointerId) return
+    const next = resized(
+      current.rect,
+      current.rect.width + current.start.x - event.clientX,
+      current.rect.height + current.start.y - event.clientY,
+    )
+    if (done) {
+      sizing.current = undefined
+      setSizePreview(undefined)
+      saveSize(next.position, next.size)
+    } else setSizePreview(next)
+  }
+
+  function cancelResize(event: PointerEvent<HTMLButtonElement>) {
+    if (sizing.current?.pointer !== event.pointerId) return
+    sizing.current = undefined
+    setSizePreview(undefined)
   }
 
   return (
@@ -102,9 +164,43 @@ export function FloatingTutor({
       aria-label="Professor Lambda"
       className={minimized ? 'floating-tutor minimized' : 'floating-tutor'}
       ref={panel}
-      style={position ? { left: position.x, top: position.y } : undefined}
+      style={{ left: position?.x, top: position?.y, width: size?.width, height: size?.height }}
     >
       <div className="floating-tutor-toolbar" hidden={minimized}>
+        <button
+          type="button"
+          className="tutor-resize-handle"
+          aria-label="Resize Professor Lambda with arrow keys or drag"
+          title="Drag the corner to resize"
+          onPointerDown={(event) => {
+            if (event.button !== 0 || drag.current || sizing.current || !panel.current) return
+            sizing.current = {
+              pointer: event.pointerId,
+              start: { x: event.clientX, y: event.clientY },
+              rect: panel.current.getBoundingClientRect(),
+            }
+            event.currentTarget.setPointerCapture(event.pointerId)
+          }}
+          onPointerMove={(event) => resizePointer(event)}
+          onPointerUp={(event) => resizePointer(event, true)}
+          onPointerCancel={cancelResize}
+          onLostPointerCapture={cancelResize}
+          onKeyDown={(event) => {
+            const rect = panel.current?.getBoundingClientRect()
+            const delta = {
+              ArrowLeft: [16, 0],
+              ArrowRight: [-16, 0],
+              ArrowUp: [0, 16],
+              ArrowDown: [0, -16],
+            }[event.key]
+            if (!rect || !delta) return
+            event.preventDefault()
+            const next = resized(rect, rect.width + delta[0], rect.height + delta[1])
+            saveSize(next.position, next.size)
+          }}
+        >
+          ⤡
+        </button>
         <button
           type="button"
           className="tutor-drag-handle"
@@ -114,17 +210,7 @@ export function FloatingTutor({
           onPointerUp={(event) => finish(event)}
           onPointerCancel={(event) => finish(event, true)}
           onLostPointerCapture={(event) => finish(event, true)}
-          onKeyDown={(event) => {
-            const offset = {
-              ArrowLeft: [-16, 0],
-              ArrowRight: [16, 0],
-              ArrowUp: [0, -16],
-              ArrowDown: [0, 16],
-            }[event.key]
-            if (!offset || !position) return
-            event.preventDefault()
-            savePosition(clamp({ x: position.x + offset[0], y: position.y + offset[1] }))
-          }}
+          onKeyDown={moveWithKeys}
         >
           ⠿ Move tutor
         </button>
@@ -139,13 +225,22 @@ export function FloatingTutor({
       </div>
       <div className="floating-tutor-body">
         <Tutor {...tutor} playbackPaused={minimized || tutor.playbackPaused} />
+        {children && <div hidden={minimized}>{children}</div>}
       </div>
       {minimized && (
         <button
           type="button"
           className="restore-tutor"
           ref={restore}
-          onClick={() => toggle(false)}
+          onPointerDown={start}
+          onPointerMove={move}
+          onPointerUp={(event) => finish(event)}
+          onPointerCancel={(event) => finish(event, true)}
+          onLostPointerCapture={(event) => finish(event, true)}
+          onKeyDown={moveWithKeys}
+          onClick={(event) => {
+            if (!event.detail || !dragged.current) toggle(false)
+          }}
           aria-label="Restore Professor Lambda"
         />
       )}

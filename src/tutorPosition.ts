@@ -10,3 +10,15 @@ export function constrainTutorPosition(
     y: Math.max(0, Math.min(position.y, viewport.height - windowSize.height)),
   }
 }
+export type TutorSize = { width: number; height: number }
+
+export function resizeTutorFromCorner(
+  fixedCorner: TutorPosition,
+  requested: TutorSize,
+): { position: TutorPosition; size: TutorSize } {
+  const size = {
+    width: Math.min(fixedCorner.x, Math.max(220, requested.width)),
+    height: Math.min(fixedCorner.y, Math.max(130, requested.height)),
+  }
+  return { position: { x: fixedCorner.x - size.width, y: fixedCorner.y - size.height }, size }
+}

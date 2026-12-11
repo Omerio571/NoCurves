@@ -47,8 +47,25 @@ export function vectorMeasurement(
     steps.push({
       text: 'Find the displacement between the two endpoints.',
       cells: measured.map((value) => [value]),
+      arrows: [{ label: 'Displacement', start: right, end: left }],
     })
   const squared = dotProduct(measured, measured)
+  if (op === 'magnitude' || op === 'normalize') {
+    measured.forEach((value, axis) => {
+      steps.push({
+        phase: 'Square the components',
+        text: 'Find the squared contribution from the ' + 'xyz'[axis] + ' component.',
+        formula: '(' + value + ')² = ' + value.mul(value),
+        active: [axis],
+        arrows: [
+          {
+            label: 'Component ' + 'xyz'[axis],
+            end: measured.map((entry, index) => (index === axis ? entry : new Fraction(0n))),
+          },
+        ],
+      })
+    })
+  }
   steps.push({
     text: 'Square the components, then add the squares.',
     formula: measured.map((value) => '(' + value + ')²').join(' + ') + ' = ' + squared,

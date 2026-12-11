@@ -1,10 +1,16 @@
-import { constructionSteps } from '../vectorConstruction.ts'
+import { equationSteps } from '../calculationSteps.ts'
 import type { ConstructionMethod } from '../vectorConstruction.ts'
 import { evaluate } from '../evaluation.ts'
 import type { Equation, Step } from '../mathObjects.ts'
 import type { Question } from './model.ts'
 
-type Frame = { step: Step; equation?: Equation; highlight?: string[] }
+type Frame = {
+  step: Step
+  equation?: Equation
+  highlight?: string[]
+  construction?: ConstructionMethod
+  holdMs?: number
+}
 
 function writtenAnswer(question: Question) {
   const cells = question.expected?.cells
@@ -27,15 +33,26 @@ function writtenAnswer(question: Question) {
 export function makeDemonstration(question: Question, method: ConstructionMethod = 'components') {
   const evaluation = evaluate(question.givens, question.equations)
   const frames: Frame[] = []
-  function calculate(name: string, highlight?: string[]) {
+  function calculate(
+    name: string,
+    highlight?: string[],
+    construction?: ConstructionMethod,
+    holdMs?: number,
+  ) {
     const equation = question.equations.find((item) => item.name === name)
     if (!equation) return
     const calculation = evaluation.calculations.get(name)
     const steps = calculation
-      ? constructionSteps(equation, calculation, method)
+      ? equationSteps(equation, calculation, construction ?? method)
       : [{ text: evaluation.errors.get(name) ?? 'Check the given values for this calculation.' }]
     for (const step of steps)
-      frames.push({ step, equation, highlight: highlight ?? [equation.a, equation.b] })
+      frames.push({
+        step,
+        equation,
+        highlight: highlight ?? [equation.a, equation.b],
+        construction,
+        holdMs,
+      })
   }
   if (question.steps.length) {
     for (const cue of question.steps) {
@@ -50,9 +67,11 @@ export function makeDemonstration(question: Question, method: ConstructionMethod
           },
           equation: current ?? previous?.equation,
           highlight: cue.highlight,
+          construction: cue.construction,
+          holdMs: cue.holdMs,
         })
       }
-      if (cue.equation) calculate(cue.equation, cue.highlight)
+      if (cue.equation) calculate(cue.equation, cue.highlight, cue.construction, cue.holdMs)
     }
   } else {
     for (const equation of question.equations) calculate(equation.name)

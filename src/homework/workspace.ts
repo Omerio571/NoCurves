@@ -12,7 +12,12 @@ export type HomeworkWork = {
   answer?: AnswerDraft
   submission?: AnswerGrid | number | { name: string; cells: AnswerGrid }
   feedback?: 'correct' | 'incorrect' | 'invalid' | 'ungraded'
-  calculation?: { selected: string; replayAll: boolean; playback: PlaybackBookmark }
+  calculation?: {
+    selected: string
+    replayAll: boolean
+    includeDependencies?: boolean
+    playback: PlaybackBookmark
+  }
 }
 
 export function initialQuestionWorkspace(question: Question, demonstration = false): Workspace {

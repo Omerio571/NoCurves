@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "id": "displacement-lab",
+  "title": "Displacement lab",
+  "description": "Compare adding and subtracting planar displacements in two lessons.",
+  "symbol": "↗",
+  "sections": [
+    {
+      "id": "lab-two-moves",
+      "title": "Two moves",
+      "lesson": {
+        "id": "lab-two-moves",
+        "number": "01",
+        "title": "Two moves",
+        "summary": "Compare an eastward move and a diagonal move.",
+        "retry": "Add the horizontal entries and then the vertical entries.",
+        "objects": [
+          {
+            "id": "u",
+            "name": "u",
+            "kind": "vector",
+            "cells": [["2"], ["0"]]
+          },
+          {
+            "id": "v",
+            "name": "v",
+            "kind": "vector",
+            "cells": [["1"], ["3"]]
+          }
+        ],
+        "equations": [
+          {
+            "name": "w",
+            "op": "add",
+            "a": "u",
+            "b": "v",
+            "formulaId": "addition"
+          }
+        ],
+        "dialogue": [
+          "A displacement describes how far and in which direction you moved.",
+          "Place the tail of the second arrow at the tip of the first.",
+          "Change the second move until the final displacement points straight up.",
+          "Add matching coordinates and check your result."
+        ],
+        "examples": [
+          {
+            "title": "Follow the two moves",
+            "difficulty": 2,
+            "intro": "Predict where the two moves will end. Then play the construction.",
+            "construction": "triangle"
+          }
+        ],
+        "question": "Add (1, 2) and (2, 1). Where do you land?",
+        "hint": "Add each coordinate to its matching coordinate.",
+        "answer": ["3", "3"],
+        "videos": [
+          {
+            "title": "Adding vectors algebraically & graphically",
+            "publisher": "Khan Academy",
+            "duration": "7:11",
+            "url": "https://en.khanacademy.org/v/adding-vectors"
+          }
+        ]
+      },
+      "homework": [
+        {
+          "id": "lab-add-two",
+          "difficulty": "Easy",
+          "type": "Written",
+          "prompt": "Start at the origin. Move (2, 1), then move (-1, 3). What is the final displacement?",
+          "hint": "Add the horizontal entries and then the vertical entries.",
+          "givens": [
+            {
+              "id": "u",
+              "name": "u",
+              "kind": "vector",
+              "cells": [["2"], ["1"]]
+            },
+            {
+              "id": "v",
+              "name": "v",
+              "kind": "vector",
+              "cells": [["-1"], ["3"]]
+            }
+          ],
+          "equations": [
+            {
+              "name": "w",
+              "op": "add",
+              "a": "u",
+              "b": "v"
+            }
+          ],
+          "format": "Vector",
+          "expected": {
+            "cells": [["1"], ["4"]]
+          },
+          "solutionResult": "w",
+          "steps": [
+            {
+              "text": "Follow the second move from the tip of the first.",
+              "equation": "w",
+              "highlight": ["u", "v"],
+              "construction": "triangle",
+              "holdMs": 2400
+            },
+            {
+              "text": "The horizontal move partly cancels.",
+              "formula": "(1, 4)"
+            }
+          ]
+        },
+        {
+          "id": "lab-cancel-deadly",
+          "difficulty": "Deadly",
+          "type": "Written",
+          "prompt": "A two-leg path ends where it began. The first leg is (2, -1). Find the second leg.",
+          "hint": "Consider the displacement from the first endpoint back to the origin.",
+          "progressiveHints": ["What is the total displacement?", "Each component must cancel."],
+          "givens": [
+            {
+              "id": "u",
+              "name": "u",
+              "kind": "vector",
+              "cells": [["2"], ["-1"]]
+            },
+            {
+              "id": "z",
+              "name": "z",
+              "kind": "vector",
+              "cells": [["0"], ["0"]]
+            }
+          ],
+          "equations": [
+            {
+              "name": "v",
+              "op": "subtract",
+              "a": "z",
+              "b": "u"
+            }
+          ],
+          "format": "Vector",
+          "expected": {
+            "cells": [["-2"], ["1"]]
+          },
+          "solutionResult": "v",
+          "steps": [
+            {
+              "text": "The sum must be zero, so subtract the first move from zero.",
+              "equation": "v",
+              "construction": "components"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lab-missing-move",
+      "title": "Subtracting vectors",
+      "lesson": {
+        "id": "lab-missing-move",
+        "number": "02",
+        "title": "Subtracting vectors",
+        "summary": "Find the displacement from one endpoint to the other.",
+        "retry": "Subtract the starting position from the final position.",
+        "objects": [
+          {
+            "id": "u",
+            "name": "u",
+            "kind": "vector",
+            "cells": [["2"], ["0"]]
+          },
+          {
+            "id": "v",
+            "name": "v",
+            "kind": "vector",
+            "cells": [["1"], ["3"]]
+          }
+        ],
+        "equations": [
+          {
+            "name": "w",
+            "op": "subtract",
+            "a": "v",
+            "b": "u",
+            "formulaId": "subtraction"
+          }
+        ],
+        "dialogue": [
+          "Subtract positions to find the move between them.",
+          "Reverse the starting position vector, then add it to the final position vector.",
+          "Drag one endpoint and predict how the missing move changes.",
+          "Subtract the starting coordinates from the final coordinates."
+        ],
+        "examples": [
+          {
+            "title": "Find the missing move",
+            "difficulty": 2,
+            "intro": "Find the move between the tips of u and v.",
+            "construction": "triangle"
+          }
+        ],
+        "question": "Start at (1, 1) and finish at (4, 3). What is the displacement?",
+        "hint": "Compute end minus start.",
+        "answer": ["3", "2"]
+      },
+      "homework": [
+        {
+          "id": "lab-subtract-two",
+          "difficulty": "Easy",
+          "type": "Written",
+          "prompt": "Start at (2, 0) and finish at (1, 3). What displacement takes you there?",
+          "hint": "Subtract the starting position from the final position.",
+          "givens": [
+            {
+              "id": "u",
+              "name": "u",
+              "kind": "vector",
+              "cells": [["2"], ["0"]]
+            },
+            {
+              "id": "v",
+              "name": "v",
+              "kind": "vector",
+              "cells": [["1"], ["3"]]
+            }
+          ],
+          "equations": [
+            {
+              "name": "w",
+              "op": "subtract",
+              "a": "v",
+              "b": "u",
+              "formulaId": "subtraction"
+            }
+          ],
+          "format": "Vector",
+          "expected": {
+            "cells": [["-1"], ["3"]]
+          },
+          "solutionResult": "w",
+          "steps": [
+            {
+              "text": "Subtract the initial position from the final position.",
+              "equation": "w",
+              "construction": "triangle"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "video": {
+    "title": "Vectors, what even are they?",
+    "publisher": "3Blue1Brown",
+    "duration": "9:52",
+    "url": "https://www.3blue1brown.com/lessons/vectors/"
+  }
+}

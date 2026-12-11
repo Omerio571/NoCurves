@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { calculate, evaluate, operations, parseCell } from '../src/math.ts'
 import { formulas } from '../src/formulas.ts'
+import { makeGraphScene } from '../src/graphScene.ts'
+import { matrixOutline } from '../src/matrixScene.ts'
 
 const vector = (...values) => ({
   kind: 'vector',
@@ -162,7 +164,7 @@ test('whole expressions and operand literals share dependency tracking and isola
   )
 })
 
-test('every toolbox operation and formula has a working evaluator entry point', () => {
+test('every toolbox operation and formula evaluates and produces a finite graph scene', () => {
   const a = matrix([2, 0], [0, 1]),
     b = matrix([1, 0], [0, 1]),
     u = vector(2, 3),
@@ -203,6 +205,7 @@ test('every toolbox operation and formula has a working evaluator entry point', 
     assert.ok(samples[operation.id], operation.id)
     const calculation = calculate(operation.id, ...samples[operation.id])
     assert.equal(calculation.steps.at(-1).stage, 'result', operation.id)
+    checkGraph(operation.id, samples[operation.id], calculation)
   }
   for (const formula of formulas) {
     const operands = formula.id === 'transform' ? [a, u] : samples[formula.op]
@@ -221,5 +224,57 @@ test('every toolbox operation and formula has a working evaluator entry point', 
       cells(calculate(formula.op, ...operands).value),
       formula.id,
     )
+    checkGraph(formula.op, operands, result.calculations.get('result'), formula.id)
   }
+})
+
+function checkGraph(op, operands, calculation, label = op) {
+  const objects = operands.map((value, i) => ({
+    id: String(i),
+    name: 'v' + i,
+    kind: value.kind,
+    cells: cells(value),
+  }))
+  const equation = { name: 'result', op, a: 'v0', b: 'v1', c: 'v2' }
+  const values = new Map(objects.map(({ name }, i) => [name, operands[i]]))
+  values.set('result', calculation.value)
+  for (const step of calculation.steps) {
+    const scene = makeGraphScene(objects, values, equation, step, 'components', true)
+    assert.ok(scene.motion.length > 0, label)
+    assert.ok(
+      scene.motion.every(({ coords, start }) =>
+        [...coords, ...(start ?? [])].every(Number.isFinite),
+      ),
+      label,
+    )
+    if (step.stage === 'result')
+      assert.ok(
+        scene.motion.some(({ name }) => /^(result|\$angle-|rank$|λ|constant$)/.test(name)),
+        label,
+      )
+  }
+}
+
+test('matrix outlines connect the actual column sums in 2D and 3D', () => {
+  const plane = matrixOutline(
+    'A',
+    [
+      [2, 0, 1],
+      [-1, 3, 0],
+    ],
+    'green',
+  )
+  assert.equal(plane.length, 4)
+  assert.deepEqual(plane.at(-1).coords, [1, 3, 1])
+  const box = matrixOutline(
+    'B',
+    [
+      [2, 0, 1],
+      [-1, 3, 0],
+      [0, 1, -2],
+    ],
+    'green',
+  )
+  assert.equal(box.length, 12)
+  assert.deepEqual(box.at(-1).coords, [1, 4, -1])
 })

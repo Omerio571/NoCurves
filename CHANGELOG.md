@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.2.0 · Custom modules and visual calculations
+
+### Added
+
+- Matrices appear as column vectors with parallelogram, plane, or box outlines. Playback shows matrix results and row-reduction intermediates, angle arcs, and the segment between endpoints in distance calculations.
+- Automated graph coverage for representative examples of every toolbox operation and formula.
+
+- Added expandable equation derivations and synchronized graph playback for a single result, its dependencies, or all equations.
+
+- Added module overview videos and support for multiple detailed video attachments per lesson.
+
+- Module pages now show lesson cards and accept one or more new lessons, including additions to built-in modules.
+
+- Set a 200-question cap across each module and updated the AI kit to target 3–10 written, 2–5 multiple-choice, and 2–5 true-or-false questions per lesson.
+
+- Added a Custom Modules page with a module builder, JSON import, and a downloadable AI authoring kit.
+
+- Added versioned JSON module import, export, partial updates, validation previews, and local progress preservation.
+
+- Added a prominent lesson video card, an in-place equation operation picker, and drag reordering for workspace objects and equations.
+
+- Added two short visual examples and an optional public companion video to each lesson. Expanded solution reasoning for selected Vector Addition homework questions.
+
+- Added editable workspace organization through locally saved Sandbox categories.
+
+- Added rename and confirmed deletion to saved Sandbox workspace cards.
+
+- Added a Sandbox workspace picker and unified the app around a warm graph-paper palette with shared styles for cards and controls.
+
+- Added large menu and module tiles and a numbered homework level map ordered by difficulty.
+- Moved lesson navigation into Professor Lambda’s window and made the smaller minimized portrait draggable.
+
+- Added a resize handle and saved dimensions for Professor Lambda. The minimized portrait scales with the viewport.
+- Added a main menu, module cards, section pages, and module-scoped homework navigation with independent lesson, completion, and mastery progress.
+
+### Changed
+
+- Widened the workspace, slimmed down the toolbox, and increased spacing and formula sizes in expanded derivations. Studio margins scale with the browser viewport, and the graph and workspace stack on small screens.
+
 ## 0.1.0 · First public prototype
 
 ### Floating Professor Lambda

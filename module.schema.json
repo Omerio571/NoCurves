@@ -1,0 +1,691 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "No Curves educational module v1",
+  "description": "A module contains one section per lesson with its related homework. The importer enforces 200 questions total across sections.",
+  "oneOf": [
+    {
+      "$ref": "#/definitions/module"
+    },
+    {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/module"
+      },
+      "minItems": 1,
+      "maxItems": 25
+    }
+  ],
+  "definitions": {
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "title", "description", "symbol", "sections"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,79}$",
+          "not": {
+            "const": "constructor"
+          }
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "symbol": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/section"
+          },
+          "minItems": 1,
+          "maxItems": 50
+        },
+        "video": {
+          "$ref": "#/definitions/video"
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,79}$",
+          "not": {
+            "const": "constructor"
+          }
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "lesson": {
+          "$ref": "#/definitions/lesson"
+        },
+        "homework": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/question"
+          },
+          "minItems": 0,
+          "maxItems": 200
+        }
+      },
+      "anyOf": [
+        {
+          "required": ["lesson"]
+        },
+        {
+          "required": ["homework"]
+        }
+      ]
+    },
+    "object": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "cells"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "kind": {
+          "enum": ["scalar", "vector", "matrix"]
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "preset": {
+          "enum": ["identity", "variable"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "scalar"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "vector"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "minItems": 1,
+                "maxItems": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    "equation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "op", "a", "b"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "op": {
+          "enum": [
+            "weightedDot",
+            "expression",
+            "add",
+            "subtract",
+            "scale",
+            "multiply",
+            "divide",
+            "power",
+            "squareRoot",
+            "hadamard",
+            "dot",
+            "project",
+            "cross",
+            "magnitude",
+            "normalize",
+            "distance",
+            "angle",
+            "transpose",
+            "determinant",
+            "ref",
+            "rref",
+            "inverse",
+            "rankNullity",
+            "changeBasis",
+            "gramSchmidt",
+            "leastSquares",
+            "characteristic",
+            "eigenvalues",
+            "eigenvectors",
+            "diagonalize"
+          ]
+        },
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "c": {
+          "type": "string"
+        },
+        "formulaId": {
+          "enum": [
+            "weighted",
+            "addition",
+            "subtraction",
+            "norm",
+            "distance",
+            "angle",
+            "inner",
+            "projection",
+            "transform",
+            "composition",
+            "rank",
+            "basis",
+            "characteristic",
+            "eigenvector",
+            "diagonal",
+            "gram",
+            "leastSquares"
+          ]
+        }
+      }
+    },
+    "example": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "difficulty", "intro"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "difficulty": {
+          "enum": [2, 3, 4]
+        },
+        "intro": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "construction": {
+          "enum": ["components", "triangle", "parallelogram"]
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          }
+        }
+      }
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "publisher", "url", "duration"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "format": "uri"
+        },
+        "duration": {
+          "type": "string",
+          "pattern": "^[0-9]{1,2}:[0-5][0-9]$"
+        }
+      }
+    },
+    "lesson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "number",
+        "title",
+        "summary",
+        "retry",
+        "objects",
+        "equations",
+        "dialogue",
+        "examples",
+        "question",
+        "hint",
+        "answer"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,79}$",
+          "not": {
+            "const": "constructor"
+          }
+        },
+        "number": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "summary": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "retry": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/object"
+          },
+          "minItems": 0,
+          "maxItems": 80
+        },
+        "equations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/equation"
+          },
+          "minItems": 0,
+          "maxItems": 80
+        },
+        "dialogue": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/example"
+          },
+          "minItems": 0,
+          "maxItems": 3
+        },
+        "video": {
+          "$ref": "#/definitions/video"
+        },
+        "question": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "videos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/video"
+          },
+          "maxItems": 10
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["video"]
+          },
+          "then": {
+            "properties": {
+              "videos": {
+                "maxItems": 9
+              }
+            }
+          }
+        }
+      ]
+    },
+    "cue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "formula": {
+          "type": "string"
+        },
+        "equation": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "highlight": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+          }
+        },
+        "construction": {
+          "enum": ["components", "triangle", "parallelogram"]
+        },
+        "holdMs": {
+          "type": "integer",
+          "minimum": 250,
+          "maximum": 30000
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "text": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        {
+          "required": ["equation"]
+        }
+      ],
+      "dependencies": {
+        "construction": ["equation"]
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "difficulty",
+        "type",
+        "prompt",
+        "hint",
+        "givens",
+        "equations",
+        "format",
+        "steps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,79}$",
+          "not": {
+            "const": "constructor"
+          }
+        },
+        "module": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "section": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "difficulty": {
+          "enum": ["Very Easy", "Easy", "Medium", "Hard", "Very Hard", "Deadly"]
+        },
+        "type": {
+          "enum": ["Written", "Multiple choice", "True or false"]
+        },
+        "prompt": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "progressiveHints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "givens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/object"
+          },
+          "minItems": 0,
+          "maxItems": 80
+        },
+        "equations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/equation"
+          },
+          "minItems": 0,
+          "maxItems": 80
+        },
+        "format": {
+          "enum": [
+            "Number or expression",
+            "Vector",
+            "Matrix",
+            "Unordered set",
+            "Eigenvector",
+            "Basis"
+          ]
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cells"],
+          "properties": {
+            "cells": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 30
+              },
+              "minItems": 1,
+              "maxItems": 3
+            },
+            "approximate": {
+              "type": "boolean"
+            }
+          }
+        },
+        "orthogonalTo": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "solutionResult": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "correct": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "explanation"],
+            "properties": {
+              "text": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "explanation": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/cue"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "Written"
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": ["expected"]
+              },
+              {
+                "required": ["orthogonalTo"]
+              }
+            ]
+          },
+          "else": {
+            "required": ["correct"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "Multiple choice"
+              }
+            }
+          },
+          "then": {
+            "required": ["choices"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "True or false"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "correct": {
+                "maximum": 1
+              }
+            }
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "steps": {
+                  "minItems": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "equations": {
+                  "minItems": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

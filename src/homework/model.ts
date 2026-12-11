@@ -1,3 +1,4 @@
+import type { ConstructionMethod } from '../vectorConstruction.ts'
 import type { Equation, ObjectEntry } from '../mathObjects.ts'
 
 export const questionTypes = ['Written', 'Multiple choice', 'True or false'] as const
@@ -17,7 +18,14 @@ export type AnswerFormat = (typeof answerFormats)[number]
 export type AnswerGrid = string[][]
 export type ExpectedAnswer = { cells: AnswerGrid; approximate?: boolean }
 export type Choice = { text: string; explanation: string }
-export type Cue = { text: string; formula?: string; equation?: string; highlight?: string[] }
+export type Cue = {
+  text: string
+  formula?: string
+  equation?: string
+  highlight?: string[]
+  construction?: ConstructionMethod
+  holdMs?: number
+}
 export type Question = {
   id: string
   module: string
@@ -30,6 +38,7 @@ export type Question = {
   format: AnswerFormat
   expected?: ExpectedAnswer
   orthogonalTo?: string
+  solutionResult?: string
   choices?: Choice[]
   correct?: number
   hint: string

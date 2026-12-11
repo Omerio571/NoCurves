@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { decimalResult, equationSequence, equationSteps } from '../src/calculationSteps.ts'
+import { makeGraphScene } from '../src/graphScene.ts'
+import { evaluate } from '../src/math.ts'
+
+const u = { id: 'u', name: 'u', kind: 'vector', cells: [['-3'], ['2']] }
+const A = {
+  id: 'A',
+  name: 'A',
+  kind: 'matrix',
+  cells: [
+    ['2', '0'],
+    ['0', '3'],
+  ],
+}
+const r = { name: 'r', op: 'weightedDot', a: 'u', b: 'u', c: 'A' }
+const w = { name: 'w', op: 'squareRoot', a: 'r', b: '' }
+
+test('weighted inner-product steps lead to exact √30 in dependency order', () => {
+  const equations = [w, r]
+  const result = evaluate([u, A], equations)
+  assert.equal(result.errors.size, 0)
+  const order = (scope) =>
+    equationSequence(equations, result.dependencies, w, scope).map(({ name }) => name)
+  assert.deepEqual(order('equation'), ['w'])
+  assert.deepEqual(order('dependencies'), ['r', 'w'])
+  assert.deepEqual(order('all'), ['r', 'w'])
+  const weighted = equationSteps(r, result.calculations.get('r'), 'components')
+  assert.equal(weighted[0].formula, 'r = uᵀ · A · u')
+  assert.match(weighted[1].formula, /A = \[2, 0; 0, 3\]/)
+  const mapped = weighted.find((step) => step.formula === 'Wv = (-6, 6)')
+  const scene = makeGraphScene([u, A], result.values, r, mapped, 'components', true)
+  assert.deepEqual(scene.motion.find((plot) => plot.name === 'Wv').coords, [-6, 6])
+  assert.equal(scene.motion.find((plot) => plot.name === 'u').reference, true)
+  assert.ok(weighted.some((step) => step.formula?.includes('18 + 12 = 30')))
+  assert.ok(weighted.some((step) => step.operandFocus?.some((focus) => focus.operand === 2)))
+  assert.equal(result.values.get('r').cells[0][0].toString(), '30')
+  const root = result.values.get('w')
+  assert.equal(root.exact.radicand.toString(), '30')
+  assert.equal(decimalResult(root), '5.477')
+})
+
+test('playback finds transitive dependencies through object cells without replaying unrelated equations', () => {
+  const cell = { id: 's', name: 's', kind: 'scalar', cells: [['r / 2']] }
+  const resultEquation = { name: 'p', op: 'expression', a: 'sqrt(s) + r', b: '' }
+  const input = [resultEquation, w, r]
+  const evaluation = evaluate([cell, u, A], input)
+  assert.deepEqual(
+    equationSequence(input, evaluation.dependencies, resultEquation, 'dependencies').map(
+      (item) => item.name,
+    ),
+    ['r', 'p'],
+  )
+  assert.deepEqual(
+    equationSequence(input, evaluation.dependencies, resultEquation, 'all').map(
+      (item) => item.name,
+    ),
+    ['r', 'p', 'w'],
+  )
+})
+
+test('3D determinant playback draws the reference cube and mapped volume', () => {
+  const basis = {
+    id: 'B',
+    name: 'B',
+    kind: 'matrix',
+    cells: [
+      ['-2', '0', '0'],
+      ['0', '3', '0'],
+      ['0', '0', '1'],
+    ],
+  }
+  const equation = { name: 'd', op: 'determinant', a: 'B', b: '' }
+  const result = evaluate([basis], [equation])
+  const step = equationSteps(equation, result.calculations.get('d'), 'components').at(-1)
+  assert.match(step.text, /volume.*reversal of orientation/)
+  const scene = makeGraphScene([basis], result.values, equation, step, 'components', true)
+  assert.equal(scene.dimension, 3)
+  assert.equal(scene.motion.filter((item) => item.name.startsWith('$mapped-volume')).length, 12)
+  assert.equal(
+    scene.motion.filter((item) => item.name.startsWith('$unit-volume') && item.reference).length,
+    12,
+  )
+})
+
+test('rectangular transpose graphs the original columns and the transposed columns', () => {
+  const matrix = {
+    id: 'M',
+    name: 'M',
+    kind: 'matrix',
+    cells: [
+      ['1', '-2', '0'],
+      ['3', '4', '5'],
+    ],
+  }
+  const equation = { name: 'T', op: 'transpose', a: 'M', b: '' }
+  const { values, calculations } = evaluate([matrix], [equation])
+  const steps = equationSteps(equation, calculations.get('T'), 'components')
+  const input = makeGraphScene([matrix], values, equation, steps[0], 'components', true)
+  assert.deepEqual(
+    input.plots.filter(({ role }) => !role).map(({ coords }) => coords),
+    [
+      [1, 3],
+      [-2, 4],
+      [0, 5],
+    ],
+  )
+  const result = makeGraphScene([matrix], values, equation, steps.at(-1), 'components', true)
+  assert.equal(result.dimension, 3)
+  assert.equal(result.plots.filter(({ reference, role }) => reference && !role).length, 3)
+  assert.deepEqual(
+    result.fit
+      .filter(({ name, role }) => !role && name.startsWith('T e'))
+      .map(({ coords }) => coords),
+    [
+      [1, -2, 0],
+      [3, 4, 5],
+    ],
+  )
+})

@@ -32,7 +32,7 @@ export function QuestionPanel({
   question: Question
   index: number
   total: number
-  progress: ReturnType<typeof sectionCompletion>
+  progress?: ReturnType<typeof sectionCompletion>
   work?: HomeworkWork
   results: Map<string, Value>
   overview: () => void
@@ -53,10 +53,12 @@ export function QuestionPanel({
         <h2>
           {question.section} · Question {index + 1} of {total}
         </h2>
-        <span className={'section-completion ' + progress.state.toLowerCase()}>
-          {progress.state} · {progress.percent}% ·{' '}
-          {progress.challenge ? 'Deadly solved' : 'Deadly optional'}
-        </span>
+        {progress && (
+          <span className={'section-completion ' + progress.state.toLowerCase()}>
+            {progress.state} · {progress.percent}% ·{' '}
+            {progress.challenge ? 'Deadly solved' : 'Deadly optional'}
+          </span>
+        )}
       </div>
       <div className="homework-question-body">
         <nav className="homework-actions" aria-label="Question navigation">

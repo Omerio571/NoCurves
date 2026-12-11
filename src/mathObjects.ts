@@ -61,6 +61,8 @@ export type Step = {
   cells?: Fraction[][]
   exact?: ExactDisplay
   active?: number[]
+  operandFocus?: { operand: number; row?: number; column?: number }[]
+  phase?: string
   operands?: Value[]
   stage?: 'inputs' | 'translate' | 'result'
 }

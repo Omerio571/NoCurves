@@ -1,7 +1,11 @@
 import { useId } from 'react'
+import { decimalResult } from './calculationSteps.ts'
+import { EquationSteps } from './EquationSteps.tsx'
+import type { Step } from './mathObjects.ts'
 import type { CSSProperties, ReactNode } from 'react'
 import { formulas } from './formulas.ts'
 import { operations } from './math.ts'
+import { equationOperationChoices } from './workspaceEditing.ts'
 import { graphStyle } from './config/graph.ts'
 import type { Equation, ExactDisplay, Fraction, Kind, ObjectEntry, Value } from './math.ts'
 
@@ -51,6 +55,10 @@ export function ReadValue({
     return (
       <span className="result-scalar" style={{ opacity }}>
         √({exact.radicand.toString()})
+        <small className="result-approximation">
+          {' ≈ '}
+          {decimalResult({ kind: 'scalar', cells, exact })}
+        </small>
       </span>
     )
   const render = (value: Fraction) =>
@@ -99,20 +107,26 @@ export function ReadValue({
 }
 
 export function ObjectCard({
+  reorder,
   object,
   given,
+  cueHighlighted,
   color,
   error,
   activeComponent,
+  activeCells,
   reference,
   update,
   remove,
 }: {
   object: ObjectEntry
+  reorder?: ReactNode
   given?: boolean
+  cueHighlighted?: boolean
   color: string
   error?: string
   activeComponent?: number
+  activeCells?: { row?: number; column?: number }[]
   reference?: boolean
   update: (object: ObjectEntry) => void
   remove: () => void
@@ -131,30 +145,41 @@ export function ObjectCard({
     })
   }
   const fields = object.cells.flatMap((row, i) =>
-    row.map((value, j) => (
-      <input
-        key={i + ',' + j}
-        aria-label={object.name + ' row ' + (i + 1) + ' column ' + (j + 1)}
-        spellCheck={false}
-        value={value}
-        className={activeComponent === i ? 'active-component' : undefined}
-        style={
-          reference && activeComponent !== i ? { opacity: graphStyle.referenceOpacity } : undefined
-        }
-        onChange={(event) =>
-          update({
-            ...object,
-            cells: object.cells.map((line, r) =>
-              line.map((cell, c) => (r === i && c === j ? event.target.value : cell)),
-            ),
-          })
-        }
-      />
-    )),
+    row.map((value, j) => {
+      const active =
+        activeComponent === i ||
+        activeCells?.some(
+          (cell) =>
+            (cell.row === undefined || cell.row === i) &&
+            (cell.column === undefined || cell.column === j),
+        )
+      return (
+        <input
+          key={i + ',' + j}
+          aria-label={object.name + ' row ' + (i + 1) + ' column ' + (j + 1)}
+          spellCheck={false}
+          value={value}
+          className={active ? 'active-component' : undefined}
+          style={reference && !active ? { opacity: graphStyle.referenceOpacity } : undefined}
+          onChange={(event) =>
+            update({
+              ...object,
+              cells: object.cells.map((line, r) =>
+                line.map((cell, c) => (r === i && c === j ? event.target.value : cell)),
+              ),
+            })
+          }
+        />
+      )
+    }),
   )
   return (
-    <div className="object-card" style={{ borderLeftColor: color }}>
+    <div
+      className={'object-card' + (cueHighlighted ? ' cue-highlight' : '')}
+      style={{ borderLeftColor: color }}
+    >
       <div className="object-top">
+        {reorder}
         {given && <span className="kind given-object">Given</span>}
         <span className="kind">{object.preset === 'variable' ? 'Variable' : object.kind}</span>
         <button type="button" aria-label={'Remove ' + object.name} onClick={remove}>
@@ -212,11 +237,16 @@ export function ObjectCard({
 }
 
 export function EquationCard({
+  reorder,
+  objectNames,
   equation,
   explain,
   values,
   selected,
-  visible,
+  steps,
+  activeStep,
+  chooseStep,
+  readOnly,
   error,
   select,
   update,
@@ -225,14 +255,20 @@ export function EquationCard({
   explain?: (id: string) => void
   equation: Equation
   values: Map<string, Value>
+  objectNames: string[]
+  reorder?: ReactNode
   selected: boolean
-  visible: boolean
+  steps: Step[]
+  activeStep?: number
+  chooseStep?: (index: number) => void
+  readOnly?: boolean
   error?: string
   select: () => void
   update: (equation: Equation) => void
   remove: () => void
 }) {
   const operation = operations.find((item) => item.id === equation.op)!
+  const choices = equationOperationChoices(equation, values, objectNames)
   const formula = formulas.find((item) => item.id === equation.formulaId)
   const helpFormula = formula ?? formulas.find((item) => item.op === equation.op)
   const help = helpFormula && explain && (
@@ -266,6 +302,7 @@ export function EquationCard({
   const functionName = functions[operation.id]
   const listId = useId()
   const result = values.get(equation.name)
+  const approximation = result && result.exact?.type !== 'root' && decimalResult(result)
   function operand(key: 'a' | 'b' | 'c', kinds: Kind[]) {
     const options = [...values].filter(
       ([name, value]) => name !== equation.name && kinds.includes(value.kind),
@@ -280,6 +317,7 @@ export function EquationCard({
       <>
         <input
           list={listId + key}
+          disabled={readOnly}
           aria-label={
             expression
               ? 'Mathematical expression'
@@ -306,11 +344,41 @@ export function EquationCard({
   return (
     <div className={'equation-card ' + (selected ? 'selected' : '')}>
       <div className="object-top">
-        <button className="equation-select" onClick={select} aria-pressed={selected}>
-          {formula?.title ?? operation.label}
+        {reorder}
+        <button
+          className="equation-select"
+          disabled={readOnly}
+          onClick={select}
+          aria-pressed={selected}
+          aria-label={'View steps for ' + equation.name}
+          title="View calculation steps"
+        >
+          Steps
         </button>
+        <select
+          className="equation-operation"
+          disabled={readOnly}
+          aria-label={'Operation for ' + equation.name}
+          value={equation.op}
+          onChange={(event) => {
+            const choice = choices.find((item) => item.equation.op === event.target.value)
+            if (!choice) return
+            select()
+            update(choice.equation)
+          }}
+        >
+          {choices.map((item) => (
+            <option key={item.equation.op} value={item.equation.op}>
+              {item.equation.op === equation.op && formula ? formula.title : item.label}
+            </option>
+          ))}
+        </select>
         {!formula && help}
-        <button aria-label={'Remove equation ' + equation.name} onClick={remove}>
+        <button
+          disabled={readOnly}
+          aria-label={'Remove equation ' + equation.name}
+          onClick={remove}
+        >
           ×
         </button>
       </div>
@@ -336,6 +404,7 @@ export function EquationCard({
         <input
           className="math-name"
           aria-label="Result name"
+          disabled={readOnly}
           value={equation.name}
           onChange={(event) => update({ ...equation, name: event.target.value })}
         />
@@ -372,7 +441,6 @@ export function EquationCard({
           {error}
         </p>
       ) : (
-        visible &&
         result && (
           <div className="equation-result">
             <span>=</span>
@@ -381,8 +449,26 @@ export function EquationCard({
               exact={result.exact}
               scalar={result.kind === 'scalar'}
             />
+            {approximation && <small className="result-approximation">≈ {approximation}</small>}
           </div>
         )
+      )}
+      {steps.length > 0 && chooseStep && (
+        <EquationSteps
+          steps={steps}
+          active={activeStep}
+          choose={chooseStep}
+          renderCells={(step) =>
+            step.cells && (
+              <ReadValue
+                cells={step.cells}
+                exact={step.exact}
+                active={step.active}
+                scalar={step.stage === 'result' && result?.kind === 'scalar'}
+              />
+            )
+          }
+        />
       )}
     </div>
   )

@@ -10,8 +10,10 @@ export function evaluate(objects: ObjectEntry[], equations: Equation[]) {
   const values = new Map<string, Value>()
   const errors = new Map<string, string>()
   const calculations = new Map<string, ReturnType<typeof calculate>>()
+  const dependencies = new Map<string, Set<string>>()
   const names = [...objects, ...equations].map((item) => item.name)
   const resolving = new Set<string>()
+  const stack: string[] = []
   function checkName(name: string) {
     if (!validName.test(name)) throw Error('Use a name beginning with a letter.')
     if (names.filter((candidate) => candidate === name).length > 1)
@@ -19,12 +21,19 @@ export function evaluate(objects: ObjectEntry[], equations: Equation[]) {
   }
   function read(name: string): Value {
     checkName(name)
+    const parent = stack.at(-1)
+    if (parent) {
+      const references = dependencies.get(parent) ?? new Set<string>()
+      references.add(name)
+      dependencies.set(parent, references)
+    }
     const previous = values.get(name)
     if (previous) return previous
     if (resolving.has(name)) throw Error('These definitions refer to each other in a circle.')
     const object = objects.find((item) => item.name === name)
     const equation = equations.find((item) => item.name === name)
     resolving.add(name)
+    stack.push(name)
     try {
       if (object) {
         if (object.preset === 'variable' && !object.cells[0][0].trim())
@@ -74,6 +83,7 @@ export function evaluate(objects: ObjectEntry[], equations: Equation[]) {
       }
       throw Error('Define ' + name + ' first.')
     } finally {
+      stack.pop()
       resolving.delete(name)
     }
   }
@@ -109,5 +119,5 @@ export function evaluate(objects: ObjectEntry[], equations: Equation[]) {
       errors.set(item.name, (error as Error).message)
     }
   })
-  return { values, errors, calculations }
+  return { values, errors, calculations, dependencies }
 }

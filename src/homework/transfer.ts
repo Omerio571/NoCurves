@@ -1,3 +1,4 @@
+import { constructionMethods } from '../vectorConstruction.ts'
 import { migrateDifficulty } from './difficulty.ts'
 import { operations, validName } from '../math.ts'
 import { formulas } from '../formulas.ts'
@@ -69,6 +70,15 @@ export function isQuestion(value: unknown): value is Question {
     )
   )
     return false
+  if (
+    !value.givens.every((item) =>
+      Object.keys(item).every((key) => ['id', 'name', 'kind', 'cells', 'preset'].includes(key)),
+    ) ||
+    !value.equations.every((item) =>
+      Object.keys(item).every((key) => ['name', 'op', 'a', 'b', 'c', 'formulaId'].includes(key)),
+    )
+  )
+    return false
   const names = [...value.givens, ...value.equations].map((item) => item.name)
   if (
     new Set(names).size !== names.length ||
@@ -82,6 +92,17 @@ export function isQuestion(value: unknown): value is Question {
       (step) =>
         record(step) &&
         (filled(step.text) || (step.equation !== undefined && text(step.text))) &&
+        Object.keys(step).every((key) =>
+          ['text', 'formula', 'equation', 'highlight', 'construction', 'holdMs'].includes(key),
+        ) &&
+        (step.construction === undefined ||
+          (step.equation !== undefined &&
+            constructionMethods.some(([id]) => id === step.construction))) &&
+        (step.holdMs === undefined ||
+          (typeof step.holdMs === 'number' &&
+            Number.isInteger(step.holdMs) &&
+            step.holdMs >= 250 &&
+            step.holdMs <= 30000)) &&
         (step.formula === undefined || text(step.formula)) &&
         (step.equation === undefined || equationNames.includes(step.equation)) &&
         (step.highlight === undefined ||

@@ -204,7 +204,7 @@ export const vectorAdditionQuestions: Question[] = [
     [sum('u', 'v', 's'), sum('p', 's', 'w')],
     ['3', '-2'],
     'Add the displacements first. Then add the start position because the requested answer is the location relative to the origin.',
-    'The displacement (6, −3) shifts the start to (3, −2).',
+    'The displacement (6, −3) shifts the start to (3, −2). If you moved the origin, the reported position would change while the displacement would stay the same.',
   ),
   {
     ...written(
@@ -219,11 +219,11 @@ export const vectorAdditionQuestions: Question[] = [
       ],
       ['2', '2'],
       'Notice that u appears in the first two readings and is absent from the third. Add the first two readings to get 2u + v + w, then cancel v + w using the third.',
-      'Divide 2u by two. You can use the same shortcut to recover any one of three quantities from their pairwise totals by subtracting the reading that leaves out the target.',
+      'Divide 2u by two. The formula u = (p + q − r)/2 gives a unique answer because the terms v and w cancel, leaving only 2u.',
     ),
     progressiveHints: [
       'Which two measurements contain the vector you want?',
-      'What happens to v and w when you add those two measurements?',
+      'When you add those readings, which term appears twice? Which terms appear once?',
       'The third measurement is exactly the unwanted part. Subtract it, then undo the doubling.',
     ],
   },

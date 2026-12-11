@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Graph } from './Graph.tsx'
-import { constructionMethods, constructionSteps } from './vectorConstruction.ts'
+import { constructionMethods } from './vectorConstruction.ts'
 import type { ConstructionMethod } from './vectorConstruction.ts'
 import { makeGraphScene } from './graphScene.ts'
 import { graphStyle } from './config/graph.ts'
@@ -15,12 +15,18 @@ import { objectPresets } from './objectPresets.ts'
 import type { ObjectPreset } from './objectPresets.ts'
 import { usePlayback } from './usePlayback.ts'
 import { CalculationPanel } from './CalculationPanel.tsx'
-import { lessons, stages } from './lessons.ts'
+import { equationSequence, equationSteps } from './calculationSteps.ts'
+import { lessonExampleObjects, stages } from './lessons.ts'
+import type { LessonExample } from './lessons.ts'
 import { evaluate, operations } from './math.ts'
 import type { Equation, Operation } from './math.ts'
 import { useWorkspace } from './useWorkspace.ts'
 import { FloatingTutor } from './FloatingTutor.tsx'
 import { EquationCard, ObjectCard } from './WorkspacePanel.tsx'
+import { exportModule, replaceModuleLibrary } from './moduleLibrary.ts'
+import { VideoCard } from './VideoCard.tsx'
+import { ReorderList } from './ReorderList.tsx'
+import { reorderItems } from './workspaceEditing.ts'
 import { emptyHomework, recordHomeworkAttempt, sectionCompletion } from './homework/completion.ts'
 import { vectorAdditionQuestions } from './homework/vectorAddition.ts'
 import { FormulaExplanation } from './FormulaExplanation.tsx'
@@ -36,7 +42,11 @@ import {
   updateHomeworkWork,
 } from './homework/workspace.ts'
 import type { HomeworkSubmission, HomeworkWork } from './homework/workspace.ts'
-import type { Workspace } from './storage.ts'
+import type { Saved, Workspace } from './storage.ts'
+import { EducationNavigation } from './EducationNavigation.tsx'
+import { CustomModules } from './CustomModules.tsx'
+import { SandboxWorkspaces } from './SandboxWorkspaces.tsx'
+import { findEducationSection, getSectionQuestions } from './education.ts'
 import { playTutorSyllable, setTutorAudioVolume, unlockTutorAudio } from './tutorSound.ts'
 import { renameReference } from './expressionSyntax.ts'
 import './style.css'
@@ -48,29 +58,87 @@ function App() {
     setData,
     saved,
     lesson,
+    lessons,
+    modules,
     lessonState,
     inLesson,
     workspace: baseWorkspace,
-    changeMode,
     updateWorkspace: updateBaseWorkspace,
     addWorkspace,
+    renameWorkspace,
+    deleteWorkspace,
+    createWorkspaceCategory,
+    moveWorkspace,
   } = useWorkspace()
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [data.mode])
   const shelf = data.homework ?? emptyHomework
-  const questionList = [...vectorAdditionQuestions, ...shelf.questions].sort(
-    (a, b) => difficulties.indexOf(a.difficulty) - difficulties.indexOf(b.difficulty),
-  )
+  const legacyHomework =
+    vectorAdditionQuestions.some((item) => item.id === data.homeworkQuestion) ||
+    !data.homeworkQuestion
+      ? 'vectors'
+      : 'custom'
+  const homeworkScope = findEducationSection(data.homeworkSection ?? legacyHomework, modules)
+  const homeworkBank = homeworkScope?.section.bank ?? []
+  const questionList = (
+    homeworkScope
+      ? getSectionQuestions(homeworkScope.module, homeworkScope.section, shelf.questions)
+      : [...shelf.questions]
+  ).sort((a, b) => difficulties.indexOf(a.difficulty) - difficulties.indexOf(b.difficulty))
   const question =
     data.mode === 'homework'
       ? questionList.find((item) => item.id === data.homeworkQuestion)
       : undefined
+  const page =
+    data.mode === 'menu' || data.mode === 'modules' || data.mode === 'module'
+      ? data.mode
+      : undefined
+  const currentModule =
+    data.mode === 'homework'
+      ? homeworkScope?.module
+      : inLesson
+        ? findEducationSection(lesson.id, modules)?.module
+        : modules.find((item) => item.id === data.moduleId)
+  const lessonImportModule = modules.find((item) => item.id === data.lessonImportTarget)
+  const lessonImportTarget = lessonImportModule && {
+    id: lessonImportModule.id,
+    title: lessonImportModule.title,
+    description: lessonImportModule.description,
+    symbol: lessonImportModule.symbol,
+    video: lessonImportModule.video,
+  }
   const questionIndex = question ? questionList.indexOf(question) : -1
   const work = question ? shelf.work?.[question.id] : undefined
+  const stage = lessonState.stage
+  const [exampleIndex, setExampleIndex] = useState(0)
+  const [exampleEdit, setExampleEdit] = useState<Workspace>()
+  const example: LessonExample | undefined =
+    inLesson && stage === 1 ? lesson.examples[exampleIndex] : undefined
+  const exampleWorkspace = useMemo<Workspace | undefined>(
+    () =>
+      example && {
+        id: lesson.id + '-example-' + exampleIndex,
+        title: example.title,
+        objects: lessonExampleObjects(lesson.objects, example),
+        equations: lesson.equations,
+        construction: example.construction,
+        graph: baseWorkspace.graph,
+      },
+    [baseWorkspace.graph, example, exampleIndex, lesson],
+  )
+  const activeExample =
+    exampleWorkspace && exampleEdit?.id === exampleWorkspace.id ? exampleEdit : exampleWorkspace
   const [demoWorkspace, setDemoWorkspace] = useState<Workspace>()
   const [beforeDemo, setBeforeDemo] = useState<HomeworkWork['calculation']>()
   const [selected, setSelected] = useState(work?.calculation?.selected ?? '')
   const [replayAll, setReplayAll] = useState(work?.calculation?.replayAll ?? false)
+  const [includeDependencies, setIncludeDependencies] = useState(
+    work?.calculation?.includeDependencies ?? false,
+  )
   const initialWork = useMemo(() => question && initialQuestionWorkspace(question), [question])
-  const workspace = demoWorkspace ?? work?.workspace ?? initialWork ?? baseWorkspace
+  const workspace =
+    demoWorkspace ?? activeExample ?? work?.workspace ?? initialWork ?? baseWorkspace
   function changeWork(change: (work: HomeworkWork) => HomeworkWork) {
     if (!question) return
     setData((current) => ({
@@ -80,6 +148,10 @@ function App() {
   }
   function updateWorkspace(change: (workspace: Workspace) => Workspace) {
     if (demoWorkspace) setDemoWorkspace((current) => current && change(current))
+    else if (activeExample)
+      setExampleEdit((current) =>
+        change(current?.id === activeExample.id ? current : activeExample),
+      )
     else if (question)
       changeWork((current) => ({ ...current, workspace: change(current.workspace) }))
     else updateBaseWorkspace(change)
@@ -98,13 +170,36 @@ function App() {
   )
   const selectedEquation =
     workspace.equations.find((item) => item.name === selected) ?? workspace.equations.at(-1)
-  const independentTimeline = (
-    replayAll ? workspace.equations : selectedEquation ? [selectedEquation] : []
-  ).flatMap((equation) =>
-    (result.calculations.has(equation.name)
-      ? constructionSteps(equation, result.calculations.get(equation.name)!, method)
-      : []
-    ).map((step) => ({ equation, step })),
+  const stepsByEquation = useMemo(
+    () =>
+      new Map(
+        workspace.equations.map((item) => {
+          const calculation = result.calculations.get(item.name)
+          return [item.name, calculation ? equationSteps(item, calculation, method) : []]
+        }),
+      ),
+    [workspace.equations, result.calculations, method],
+  )
+  const related = equationSequence(
+    workspace.equations,
+    result.dependencies,
+    selectedEquation,
+    'dependencies',
+  )
+  const sequence = replayAll
+    ? equationSequence(workspace.equations, result.dependencies, selectedEquation, 'all')
+    : includeDependencies
+      ? related
+      : selectedEquation
+        ? [selectedEquation]
+        : []
+  const independentTimeline = sequence.flatMap((item) =>
+    (stepsByEquation.get(item.name) ?? []).map((step, localIndex) => ({
+      equation: item,
+      step,
+      localIndex,
+      construction: undefined,
+    })),
   )
   const guidedDemo = useMemo(
     () => (question && demoWorkspace ? makeDemonstration(question, method) : undefined),
@@ -113,21 +208,39 @@ function App() {
   const timeline = guidedDemo?.frames ?? independentTimeline
   const playback = usePlayback(
     timeline.length,
-    null,
-    guidedDemo ? (index) => dialogueStepDuration(guidedDemo.frames[index]?.step.text) : undefined,
+    example ? 0 : null,
+    guidedDemo
+      ? (index) =>
+          guidedDemo.frames[index]?.holdMs ??
+          dialogueStepDuration(guidedDemo.frames[index]?.step.text)
+      : undefined,
     work?.calculation?.playback,
   )
   const { seek, manual } = playback
   const frame = timeline[playback.index]
   const equation = guidedDemo ? frame?.equation : (frame?.equation ?? selectedEquation)
   const step = frame?.step
+  const calculationStep = useMemo(
+    () => (guidedDemo && step ? { ...step, text: '' } : step),
+    [guidedDemo, step],
+  )
+  const guidedBreakdowns = guidedDemo?.frames.reduce((groups, entry, index) => {
+    const name = entry.equation?.name
+    if (name) {
+      const group = groups.get(name) ?? []
+      group.push({ step: entry.step, index })
+      groups.set(name, group)
+    }
+    return groups
+  }, new Map<string, { step: import('./mathObjects.ts').Step; index: number }[]>())
+  const frameMethod = frame?.construction ?? method
   const showResult = step?.stage === 'result'
   const instructional = inLesson || Boolean(guidedDemo) || playback.inspecting
   const scene = useMemo(
-    () => makeGraphScene(workspace.objects, result.values, equation, step, method, instructional),
-    [workspace.objects, result.values, equation, step, method, instructional],
+    () =>
+      makeGraphScene(workspace.objects, result.values, equation, step, frameMethod, instructional),
+    [workspace.objects, result.values, equation, step, frameMethod, instructional],
   )
-  const stage = lessonState.stage
   const tutor = {
     muted: data.muted,
     volume: data.volume ?? tutorAudio.defaultVolume,
@@ -135,7 +248,7 @@ function App() {
     onVolume: (volume: number) => setData((current) => ({ ...current, volume })),
   }
   const tutorDialogue = inLesson
-    ? lesson.dialogue[stage]
+    ? (example?.intro ?? lesson.dialogue[stage])
     : guidedDemo
       ? step
         ? step.text || step.formula || 'Follow the calculation.'
@@ -146,7 +259,12 @@ function App() {
           ? 'Start with an object or a formula from the toolbox. Choose an equation to step through its calculation.'
           : undefined
 
-  const calculation = () => ({ selected, replayAll, playback: playback.bookmark() })
+  const calculation = () => ({
+    selected,
+    replayAll,
+    includeDependencies,
+    playback: playback.bookmark(),
+  })
   useEffect(() => {
     if (!question || demoWorkspace) return
     const bookmark = {
@@ -162,6 +280,7 @@ function App() {
         stored &&
         stored.selected === selected &&
         stored.replayAll === replayAll &&
+        Boolean(stored.includeDependencies) === includeDependencies &&
         stored.playback.cursor === bookmark.cursor &&
         stored.playback.speed === bookmark.speed &&
         stored.playback.manual === bookmark.manual &&
@@ -172,7 +291,7 @@ function App() {
         ...current,
         homework: updateHomeworkWork(latest, question, (item) => ({
           ...item,
-          calculation: { selected, replayAll, playback: bookmark },
+          calculation: { selected, replayAll, includeDependencies, playback: bookmark },
         })),
       }
     })
@@ -181,6 +300,7 @@ function App() {
     demoWorkspace,
     selected,
     replayAll,
+    includeDependencies,
     playback.cursor,
     playback.speed,
     playback.manual,
@@ -191,6 +311,7 @@ function App() {
   function restoreWork(saved?: HomeworkWork['calculation']) {
     setSelected(saved?.selected ?? '')
     setReplayAll(saved?.replayAll ?? false)
+    setIncludeDependencies(saved?.includeDependencies ?? false)
     playback.restore(saved?.playback)
   }
   function moveToQuestion(next?: Question) {
@@ -241,14 +362,14 @@ function App() {
             workWithAnswer,
             question,
             feedback === 'correct',
-            vectorAdditionQuestions.includes(question),
+            homeworkBank.includes(question),
           )
         : workWithAnswer
     setData((current) => ({ ...current, homework: next }))
     if (
       !tutor.muted &&
-      sectionCompletion(vectorAdditionQuestions, shelf).state !== 'Mastered' &&
-      sectionCompletion(vectorAdditionQuestions, next).state === 'Mastered'
+      sectionCompletion(homeworkBank, shelf).state !== 'Mastered' &&
+      sectionCompletion(homeworkBank, next).state === 'Mastered'
     ) {
       void unlockTutorAudio().then((ready) => {
         if (ready) {
@@ -258,10 +379,24 @@ function App() {
       })
     }
   }
-  function leaveWorkspace(mode: 'sandbox' | 'lesson' | 'homework') {
-    if (data.mode === mode) return
+  function navigate(
+    mode: Saved['mode'],
+    changes: Partial<
+      Pick<
+        Saved,
+        | 'moduleId'
+        | 'lessonImportTarget'
+        | 'lesson'
+        | 'homeworkSection'
+        | 'homeworkQuestion'
+        | 'sandbox'
+      >
+    > = {},
+  ) {
     setHomeworkHint(undefined)
     setSandboxTutor(false)
+    setExampleIndex(0)
+    setExampleEdit(undefined)
     if (mode === 'lesson') setTutorMinimized(false)
     if (question) {
       const snapshot = beforeDemo ?? calculation()
@@ -269,10 +404,42 @@ function App() {
       setDemoWorkspace(undefined)
       setBeforeDemo(undefined)
     }
-    const resumed =
-      mode === 'homework' ? shelf.work?.[data.homeworkQuestion ?? '']?.calculation : undefined
-    restoreWork(resumed)
-    changeMode(mode)
+    restoreWork()
+    setAnswers([])
+    setFeedback('')
+    setHint(false)
+    setData((current) => ({ ...current, ...changes, mode }))
+  }
+  function downloadModule(id: string) {
+    const url = URL.createObjectURL(
+      new Blob([exportModule(id, data.modules)], { type: 'application/json' }),
+    )
+    const link = document.createElement('a')
+    link.href = url
+    link.download = id + '.module.json'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  function openLesson(lessonId: string) {
+    const index = lessons.findIndex((item) => item.id === lessonId)
+    if (index < 0) return
+    navigate('lesson', { lesson: index })
+    if (data.lessons[index].stage === 1) seek(0)
+  }
+  function openHomework(lessonId?: string) {
+    navigate('homework', { homeworkSection: lessonId ?? 'custom', homeworkQuestion: undefined })
+  }
+  function backToModule() {
+    if (currentModule) navigate('module', { moduleId: currentModule.id })
+    else navigate('modules')
+  }
+  const backLabel = currentModule ? 'Back to ' + currentModule.title : 'Back to Modules'
+  function moduleBackButton() {
+    return (
+      <button className="secondary" onClick={backToModule}>
+        {backLabel}
+      </button>
+    )
   }
   function openFormula(id: string) {
     if (playback.playing) playback.togglePlay()
@@ -283,8 +450,14 @@ function App() {
     setSelected('')
     playback.reset()
     setReplayAll(false)
+    setIncludeDependencies(false)
   }
   function setStage(next: number) {
+    if (next === 1 && stage !== 1) {
+      setExampleIndex(0)
+      setExampleEdit(undefined)
+      resetPlayback()
+    }
     setFeedback('')
     setHint(false)
     setData((current) => ({
@@ -294,7 +467,10 @@ function App() {
       ),
     }))
     seek(next === 1 ? 0 : next === 2 && !manual ? null : playback.index)
-    if (next === 1) setReplayAll(false)
+    if (next === 1) {
+      setReplayAll(false)
+      setIncludeDependencies(false)
+    }
   }
   function uniqueName(candidates: string[]) {
     const used = new Set([...workspace.objects, ...workspace.equations].map((item) => item.name))
@@ -333,6 +509,7 @@ function App() {
     setSelected(name)
     seek(manual ? 0 : null)
     setReplayAll(false)
+    setIncludeDependencies(false)
   }
   function updateEquation(previous: Equation, next: Equation) {
     if (selected === previous.name) setSelected(next.name)
@@ -382,69 +559,143 @@ function App() {
   return (
     <>
       <header className="topbar">
-        <a className="brand" href="./">
+        <a
+          className="brand"
+          href="./"
+          onClick={(event) => {
+            event.preventDefault()
+            navigate('menu')
+          }}
+        >
           <span className="brand-mark">∠</span>
           <span>
             no<span className="brand-space"> </span>curves<span className="brand-dot">.</span>
           </span>
         </a>
         <nav aria-label="Application mode">
-          <button
-            aria-pressed={inLesson}
-            onClick={() => {
-              leaveWorkspace('lesson')
-            }}
-          >
-            Lesson
+          <button aria-pressed={data.mode === 'menu'} onClick={() => navigate('menu')}>
+            Main Menu
           </button>
           <button
-            aria-pressed={data.mode === 'sandbox'}
-            onClick={() => {
-              leaveWorkspace('sandbox')
-            }}
+            aria-pressed={
+              Boolean(page && page !== 'menu') ||
+              inLesson ||
+              data.mode === 'homework' ||
+              data.mode === 'custom-modules'
+            }
+            onClick={() => navigate('modules')}
           >
-            Sandbox
+            Modules
           </button>
           <button
-            aria-pressed={data.mode === 'homework'}
-            onClick={() => {
-              leaveWorkspace('homework')
-            }}
+            aria-pressed={data.mode === 'sandbox' || data.mode === 'sandbox-picker'}
+            onClick={() => navigate('sandbox-picker')}
           >
-            Homework
+            Full Sandbox
           </button>
         </nav>
-        {data.mode === 'sandbox' && !sandboxTutor && (
-          <button
-            className="secondary"
-            onClick={() => {
-              setSandboxTutor(true)
-              setTutorMinimized(false)
-            }}
-          >
-            Ask Professor Lambda
-          </button>
-        )}
-        <span className={'save-status ' + (saved ? '' : 'save-error')}>
-          <i />
-          {saved ? 'Saved locally' : 'Local storage unavailable'}
-        </span>
+        <div className="topbar-actions">
+          {data.mode === 'sandbox' && !sandboxTutor && (
+            <button
+              className="secondary"
+              onClick={() => {
+                setSandboxTutor(true)
+                setTutorMinimized(false)
+              }}
+            >
+              Ask Professor Lambda
+            </button>
+          )}
+          <span className={'save-status ' + (saved ? '' : 'save-error')}>
+            <i />
+            {saved ? 'Saved locally' : 'Local storage unavailable'}
+          </span>
+        </div>
       </header>
-      {data.mode === 'homework' && !question ? (
+      {page ? (
+        <EducationNavigation
+          page={page}
+          module={currentModule}
+          modules={modules}
+          lessons={lessons}
+          remove={(id) =>
+            setData((current) =>
+              replaceModuleLibrary(
+                current,
+                (current.modules ?? []).filter((item) => item.id !== id),
+              ),
+            )
+          }
+          download={downloadModule}
+          shelf={shelf}
+          completedLessons={data.lessons
+            .filter((item) => item.complete)
+            .map((item) => item.workspace.id)}
+          openModules={() => navigate('modules')}
+          openCustomModules={(id) =>
+            navigate('custom-modules', { moduleId: id, lessonImportTarget: undefined })
+          }
+          addLessons={(id) => navigate('custom-modules', { moduleId: id, lessonImportTarget: id })}
+          openModule={(item) => navigate('module', { moduleId: item.id })}
+          openLesson={openLesson}
+          openHomework={openHomework}
+          openSandbox={() => navigate('sandbox-picker')}
+        />
+      ) : data.mode === 'custom-modules' ? (
+        <CustomModules
+          key={data.moduleId ?? 'new'}
+          installed={data.modules ?? []}
+          editing={data.modules?.find((item) => item.id === data.moduleId)}
+          target={lessonImportTarget}
+          customIds={shelf.questions.map((item) => item.id)}
+          install={(next) => setData((current) => replaceModuleLibrary(current, next))}
+          back={() =>
+            lessonImportTarget
+              ? navigate('module', {
+                  moduleId: lessonImportTarget.id,
+                  lessonImportTarget: undefined,
+                })
+              : navigate('modules')
+          }
+          openQuestions={() => openHomework()}
+        />
+      ) : data.mode === 'sandbox-picker' ? (
+        <SandboxWorkspaces
+          workspaces={data.workspaces}
+          open={(sandbox) => navigate('sandbox', { sandbox })}
+          create={(categoryId) => addWorkspace(undefined, undefined, categoryId)}
+          categories={data.workspaceCategories ?? []}
+          createCategory={createWorkspaceCategory}
+          move={moveWorkspace}
+          rename={renameWorkspace}
+          remove={deleteWorkspace}
+        />
+      ) : data.mode === 'homework' && !question ? (
         <Homework
+          key={data.homeworkSection ?? legacyHomework}
           shelf={data.homework}
+          questions={questionList}
+          official={homeworkBank}
+          scope={
+            homeworkScope && {
+              module: homeworkScope.module.title,
+              section: homeworkScope.section.bankSection,
+            }
+          }
+          back={moduleBackButton()}
           save={(homework) => setData((current) => ({ ...current, homework }))}
           openQuestion={moveToQuestion}
         />
       ) : (
-        <main className={question ? 'homework-studio' : undefined}>
+        <main className={question ? 'studio-page homework-studio' : 'studio-page'}>
+          {(inLesson || question) && <div className="education-back">{moduleBackButton()}</div>}
           {question ? (
             <QuestionPanel
               key={question.id}
               question={question}
               index={questionIndex}
               total={questionList.length}
-              progress={sectionCompletion(vectorAdditionQuestions, shelf)}
+              progress={homeworkBank.length ? sectionCompletion(homeworkBank, shelf) : undefined}
               work={work}
               results={
                 new Map(
@@ -477,53 +728,11 @@ function App() {
               <div>
                 <div className="module-select">
                   {inLesson ? (
-                    <>
-                      <span className="mode-tag">LESSON {lesson.number}</span>
-                      <label className="sr-only" htmlFor="module">
-                        Choose a lesson
-                      </label>
-                      <select
-                        id="module"
-                        value={data.lesson}
-                        onChange={(event) => {
-                          const index = Number(event.target.value)
-                          resetPlayback()
-                          setAnswers([])
-                          setFeedback('')
-                          setHint(false)
-                          setData((current) => ({ ...current, lesson: index }))
-                        }}
-                      >
-                        {lessons.map((item, i) => (
-                          <option value={i} key={item.id}>
-                            {item.title}
-                            {item.id === 'vectors' &&
-                              ' · Homework ' +
-                                sectionCompletion(vectorAdditionQuestions, data.homework).state}
-                            {data.lessons[i].complete ? ' ✓' : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </>
+                    <span className="mode-tag">LESSON {lesson.number}</span>
                   ) : (
-                    <>
-                      <span className="mode-tag">SANDBOX</span>
-                      <select
-                        aria-label="Load workspace"
-                        value={data.sandbox}
-                        onChange={(event) => {
-                          const id = event.target.value
-                          resetPlayback()
-                          setData((current) => ({ ...current, sandbox: id }))
-                        }}
-                      >
-                        {data.workspaces.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.title || 'Untitled workspace'}
-                          </option>
-                        ))}
-                      </select>
-                    </>
+                    <button className="secondary" onClick={() => navigate('sandbox-picker')}>
+                      Back to workspaces
+                    </button>
                   )}
                 </div>
                 {inLesson ? (
@@ -579,56 +788,80 @@ function App() {
           )}
 
           {inLesson && (
-            <section className="lesson-actions" aria-label="Lesson actions">
-              {stage > 0 && (
-                <button className="secondary" onClick={() => setStage(stage - 1)}>
-                  Previous
-                </button>
+            <nav className="lesson-resources" aria-label="Lesson resources">
+              {[...(lesson.video ? [lesson.video] : []), ...(lesson.videos ?? [])].map(
+                (video, index) => (
+                  <VideoCard video={video} label="Lesson video" key={video.url + index} />
+                ),
               )}
-              {stage < 3 ? (
-                <button className="primary continue" onClick={() => setStage(stage + 1)}>
-                  Continue to {stages[stage + 1]} <span>→</span>
+              {findEducationSection(lesson.id, modules)?.section.bank.length ? (
+                <button className="secondary" onClick={() => openHomework(lesson.id)}>
+                  Go to homework
                 </button>
               ) : null}
-              {stage === 3 && (
-                <form
-                  className="practice"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    checkAnswer()
+            </nav>
+          )}
+          {example && (
+            <div className="lesson-resources" aria-label="Worked examples">
+              <label>
+                Worked example{' '}
+                <select
+                  value={exampleIndex}
+                  onChange={(event) => {
+                    setExampleIndex(Number(event.target.value))
+                    setExampleEdit(undefined)
+                    resetPlayback()
+                    seek(0)
                   }}
                 >
-                  <h2>{lesson.question}</h2>
-                  <div className="practice-inputs">
-                    {lesson.answer.map((_, i) => (
-                      <input
-                        key={i}
-                        aria-label={'Answer ' + (i + 1)}
-                        placeholder={lesson.answer.length > 1 ? 'xy'[i] : 'Answer'}
-                        value={answers[i] ?? ''}
-                        onChange={(event) =>
-                          setAnswers((current) => {
-                            const next = [...current]
-                            next[i] = event.target.value
-                            return next
-                          })
-                        }
-                      />
-                    ))}
-                    <button className="primary">Check answer</button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-expanded={hint}
-                      onClick={() => setHint(!hint)}
-                    >
-                      Hint
-                    </button>
-                  </div>
-                  {hint && <p>{lesson.hint}</p>}
-                  {feedback && <p role="status">{feedback}</p>}
-                </form>
-              )}
+                  {lesson.examples.map((item, i) => (
+                    <option value={i} key={item.title}>
+                      {item.title} · Difficulty {item.difficulty}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {inLesson && stage === 3 && (
+            <section className="lesson-actions" aria-label="Lesson practice">
+              <form
+                className="practice"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  checkAnswer()
+                }}
+              >
+                <h2>{lesson.question}</h2>
+                <div className="practice-inputs">
+                  {lesson.answer.map((_, i) => (
+                    <input
+                      key={i}
+                      aria-label={'Answer ' + (i + 1)}
+                      placeholder={lesson.answer.length > 1 ? 'xy'[i] : 'Answer'}
+                      value={answers[i] ?? ''}
+                      onChange={(event) =>
+                        setAnswers((current) => {
+                          const next = [...current]
+                          next[i] = event.target.value
+                          return next
+                        })
+                      }
+                    />
+                  ))}
+                  <button className="primary">Check answer</button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-expanded={hint}
+                    onClick={() => setHint(!hint)}
+                  >
+                    Hint
+                  </button>
+                </div>
+                {hint && <p>{lesson.hint}</p>}
+                {feedback && <p role="status">{feedback}</p>}
+              </form>
             </section>
           )}
           <div className="studio">
@@ -639,100 +872,164 @@ function App() {
                   ≡
                 </span>
               </div>
-              <fieldset
-                className="workspace-body homework-work-fields"
-                disabled={Boolean(guidedDemo)}
-              >
-                <div className="section-label">Objects</div>
-                <div className="add-objects">
-                  {(['scalar', 'vector', 'matrix'] as const).map((kind) => (
-                    <button key={kind} onClick={() => addObject(kind)}>
-                      + {kind[0].toUpperCase() + kind.slice(1)}
-                    </button>
-                  ))}
-                </div>
-                {workspace.objects.length === 0 && (
-                  <p className="empty">Add a scalar, vector, or matrix to start.</p>
-                )}
-                {workspace.objects.map((object, i) => (
-                  <ObjectCard
-                    key={object.id}
-                    object={object}
-                    given={question?.givens.some((item) => item.id === object.id)}
-                    reference={scene.showReferences}
-                    activeComponent={
-                      object.kind === 'vector' &&
-                      (equation?.a === object.name || equation?.b === object.name)
-                        ? (step?.visual?.axis ?? (step?.arrows ? step.active?.[0] : undefined))
-                        : undefined
+              <fieldset className="workspace-body homework-work-fields">
+                <fieldset disabled={Boolean(guidedDemo)} className="homework-work-fields">
+                  <div className="section-label">Objects</div>
+                  <div className="add-objects">
+                    {(['scalar', 'vector', 'matrix'] as const).map((kind) => (
+                      <button key={kind} onClick={() => addObject(kind)}>
+                        + {kind[0].toUpperCase() + kind.slice(1)}
+                      </button>
+                    ))}
+                  </div>
+                  {workspace.objects.length === 0 && (
+                    <p className="empty">Add a scalar, vector, or matrix to start.</p>
+                  )}
+                  <ReorderList
+                    items={workspace.objects}
+                    identify={(item) => item.id}
+                    label={(item) => item.kind + ' ' + item.name}
+                    move={
+                      guidedDemo
+                        ? undefined
+                        : (from, to) =>
+                            updateWorkspace((current) => ({
+                              ...current,
+                              objects: reorderItems(current.objects, from, to),
+                            }))
                     }
-                    color={graphStyle.objectColors[i % graphStyle.objectColors.length]}
-                    error={result.errors.get(object.id)}
-                    remove={() =>
-                      updateWorkspace((current) => ({
-                        ...current,
-                        objects: current.objects.filter((item) => item.id !== object.id),
-                      }))
-                    }
-                    update={(next) =>
-                      updateWorkspace((current) => ({
-                        ...current,
-                        objects: current.objects.map((item) => {
-                          if (item.id === object.id) return next
-                          if (object.kind !== 'scalar' || object.name === next.name) return item
-                          return {
-                            ...item,
-                            cells: item.cells.map((row) =>
-                              row.map((cell) => renameReference(cell, object.name, next.name)),
-                            ),
-                          }
-                        }),
-                        equations: current.equations.map((item) => ({
-                          ...item,
-                          a: renameReference(item.a, object.name, next.name),
-                          b: renameReference(item.b, object.name, next.name),
-                          c: item.c && renameReference(item.c, object.name, next.name),
-                        })),
-                      }))
-                    }
-                  />
-                ))}
+                  >
+                    {(object, reorder, i) => (
+                      <ObjectCard
+                        reorder={reorder}
+                        object={object}
+                        given={question?.givens.some((item) => item.id === object.id)}
+                        cueHighlighted={guidedDemo?.frames[playback.index]?.highlight?.includes(
+                          object.name,
+                        )}
+                        reference={scene.showReferences}
+                        activeCells={step?.operandFocus?.filter(
+                          (focus) =>
+                            [equation?.a, equation?.b, equation?.c][focus.operand] === object.name,
+                        )}
+                        activeComponent={
+                          !step?.operandFocus &&
+                          object.kind === 'vector' &&
+                          (equation?.a === object.name || equation?.b === object.name)
+                            ? (step?.visual?.axis ?? (step?.arrows ? step.active?.[0] : undefined))
+                            : undefined
+                        }
+                        color={graphStyle.objectColors[i % graphStyle.objectColors.length]}
+                        error={result.errors.get(object.id)}
+                        remove={() =>
+                          updateWorkspace((current) => ({
+                            ...current,
+                            objects: current.objects.filter((item) => item.id !== object.id),
+                          }))
+                        }
+                        update={(next) =>
+                          updateWorkspace((current) => ({
+                            ...current,
+                            objects: current.objects.map((item) => {
+                              if (item.id === object.id) return next
+                              if (object.kind !== 'scalar' || object.name === next.name) return item
+                              return {
+                                ...item,
+                                cells: item.cells.map((row) =>
+                                  row.map((cell) => renameReference(cell, object.name, next.name)),
+                                ),
+                              }
+                            }),
+                            equations: current.equations.map((item) => ({
+                              ...item,
+                              a: renameReference(item.a, object.name, next.name),
+                              b: renameReference(item.b, object.name, next.name),
+                              c: item.c && renameReference(item.c, object.name, next.name),
+                            })),
+                          }))
+                        }
+                      />
+                    )}
+                  </ReorderList>
+                </fieldset>
                 <div className="section-label equations-label">Equations</div>
                 {workspace.equations.length === 0 && (
                   <p className="empty">Choose an operation from the toolbox.</p>
                 )}
-                {workspace.equations.map((item, i) => (
-                  <EquationCard
-                    key={i}
-                    equation={item}
-                    explain={openFormula}
-                    values={
-                      new Map(
-                        [...result.values].filter(
-                          ([name]) =>
-                            !workspace.equations
-                              .slice(i + 1)
-                              .some((candidate) => candidate.name === name),
-                        ),
-                      )
-                    }
-                    selected={equation === item}
-                    visible={(!manual && equation !== item) || (equation === item && showResult)}
-                    error={result.errors.get(item.name)}
-                    select={() => {
-                      setReplayAll(false)
-                      setSelected(item.name)
-                      seek(manual ? 0 : null)
-                    }}
-                    update={(next) => updateEquation(item, next)}
-                    remove={() =>
-                      updateWorkspace((current) => ({
-                        ...current,
-                        equations: current.equations.filter((candidate) => candidate !== item),
-                      }))
-                    }
-                  />
-                ))}
+                <ReorderList
+                  items={workspace.equations}
+                  identify={(_, index) => index}
+                  label={(item) => 'equation ' + item.name}
+                  move={
+                    guidedDemo
+                      ? undefined
+                      : (from, to) => {
+                          if (selectedEquation) setSelected(selectedEquation.name)
+                          if (replayAll) seek(0)
+                          updateWorkspace((current) => ({
+                            ...current,
+                            equations: reorderItems(current.equations, from, to),
+                          }))
+                        }
+                  }
+                >
+                  {(item, reorder) => (
+                    <EquationCard
+                      reorder={reorder}
+                      objectNames={workspace.objects.map((object) => object.name)}
+                      equation={item}
+                      explain={openFormula}
+                      values={result.values}
+                      selected={equation === item}
+                      readOnly={Boolean(guidedDemo)}
+                      steps={
+                        guidedDemo
+                          ? (guidedBreakdowns?.get(item.name)?.map((entry) => entry.step) ?? [])
+                          : (stepsByEquation.get(item.name) ?? [])
+                      }
+                      activeStep={
+                        guidedDemo
+                          ? guidedBreakdowns
+                              ?.get(item.name)
+                              ?.findIndex((entry) => entry.index === playback.index)
+                          : frame?.equation === item && 'localIndex' in frame
+                            ? frame.localIndex
+                            : undefined
+                      }
+                      chooseStep={(index) => {
+                        if (guidedDemo) {
+                          const entry = guidedBreakdowns?.get(item.name)?.[index]
+                          if (entry) seek(entry.index)
+                          return
+                        }
+                        const inTimeline = independentTimeline.findIndex(
+                          (entry) => entry.equation === item && entry.localIndex === index,
+                        )
+                        if (inTimeline >= 0) seek(inTimeline)
+                        else {
+                          setSelected(item.name)
+                          setReplayAll(false)
+                          setIncludeDependencies(false)
+                          seek(index)
+                        }
+                      }}
+                      error={result.errors.get(item.name)}
+                      select={() => {
+                        setReplayAll(false)
+                        setIncludeDependencies(false)
+                        setSelected(item.name)
+                        seek(manual ? 0 : null)
+                      }}
+                      update={(next) => updateEquation(item, next)}
+                      remove={() =>
+                        updateWorkspace((current) => ({
+                          ...current,
+                          equations: current.equations.filter((candidate) => candidate !== item),
+                        }))
+                      }
+                    />
+                  )}
+                </ReorderList>
               </fieldset>
             </section>
 
@@ -761,7 +1058,7 @@ function App() {
                           result.values,
                           frame.equation,
                           frame.step,
-                          method,
+                          frame.construction ?? method,
                           instructional,
                         ).fit,
                     )
@@ -794,12 +1091,14 @@ function App() {
               />
               <div className="graph-caption">
                 <div className="legend">
-                  {scene.plots.map((item) => (
-                    <span key={item.name}>
-                      <i style={{ background: item.color }} />
-                      {item.name}
-                    </span>
-                  ))}
+                  {scene.plots
+                    .filter((item) => item.role !== 'outline')
+                    .map((item) => (
+                      <span key={item.name}>
+                        <i style={{ background: item.color }} />
+                        {item.name}
+                      </span>
+                    ))}
                 </div>
                 {scene.vectorSum && (
                   <select
@@ -822,15 +1121,29 @@ function App() {
                 )}
               </div>
               <CalculationPanel
+                equationName={equation?.name}
                 playback={playback}
                 length={timeline.length}
-                step={guidedDemo && step ? { ...step, text: '' } : step}
+                step={calculationStep}
                 scalar={showResult && result.values.get(equation?.name ?? '')?.kind === 'scalar'}
                 demonstration={Boolean(guidedDemo)}
                 canReplayAll={!guidedDemo && workspace.equations.length > 1}
                 replayAll={replayAll}
+                canIncludeDependencies={
+                  !guidedDemo &&
+                  related.some(
+                    (item) => item !== selectedEquation && result.calculations.has(item.name),
+                  )
+                }
+                includeDependencies={includeDependencies}
+                toggleDependencies={() => {
+                  setReplayAll(false)
+                  setIncludeDependencies(!includeDependencies)
+                  seek(0)
+                }}
                 toggleReplayAll={() => {
                   setReplayAll(!replayAll)
+                  setIncludeDependencies(false)
                   seek(0)
                 }}
               />
@@ -853,10 +1166,29 @@ function App() {
           playbackPaused={Boolean(formulaHelp) || (Boolean(guidedDemo) && playback.paused)}
           speed={guidedDemo ? playback.speed : 1}
           savedPosition={data.tutorPosition}
+          savedSize={data.tutorSize}
+          saveSize={(tutorPosition, tutorSize) =>
+            setData((current) => ({ ...current, tutorPosition, tutorSize }))
+          }
           savePosition={(tutorPosition) => setData((current) => ({ ...current, tutorPosition }))}
           minimized={tutorMinimized}
           setMinimized={setTutorMinimized}
-        />
+        >
+          {inLesson && (
+            <div className="tutor-lesson-actions">
+              {stage > 0 && (
+                <button className="secondary" onClick={() => setStage(stage - 1)}>
+                  Previous
+                </button>
+              )}
+              {stage < stages.length - 1 && (
+                <button className="primary" onClick={() => setStage(stage + 1)}>
+                  Continue to {stages[stage + 1]} <span aria-hidden="true">→</span>
+                </button>
+              )}
+            </div>
+          )}
+        </FloatingTutor>
       )}
       {formulaHelp && (
         <FormulaExplanation

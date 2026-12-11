@@ -3,10 +3,11 @@
   z-index: 20;
   width: min(365px, 100vw);
   max-height: 100dvh;
+  max-width: 100%;
   overflow: auto;
-  border: 1px solid #b5bfa7;
-  border-radius: 8px;
-  background: #eef0e4;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--panel-radius);
+  background: var(--paper-raised);
   box-shadow: 0 6px 22px #242a2538;
 }
 
@@ -46,7 +47,7 @@
 }
 
 .floating-tutor.minimized {
-  width: auto;
+  width: max(44px, min(8.333vw, 35dvh));
 }
 
 .minimized .floating-tutor-body {
@@ -58,14 +59,16 @@
 }
 
 .minimized .portrait {
-  min-width: 46px;
-  height: 46px;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   border: 0;
 }
 
 .minimized .portrait canvas {
-  width: 36px;
-  height: 38px;
+  width: 82%;
+  height: auto;
 }
 
 .restore-tutor {
@@ -83,4 +86,32 @@
   border: 0;
   width: 100%;
   height: 100%;
+}
+
+.tutor-resize-handle {
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.restore-tutor {
+  cursor: grab;
+  touch-action: none;
+}
+
+.restore-tutor:active {
+  cursor: grabbing;
+}
+
+.tutor-lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.tutor-lesson-actions button {
+  padding: 6px 8px;
 }

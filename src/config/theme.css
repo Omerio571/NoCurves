@@ -5,12 +5,24 @@
   --paper: #fffef9;
   --acid: #d6ed67;
   --background: #f3f2eb;
-  --topbar: #20241c;
+  --topbar: #263a2c;
+  --paper-raised: #f9faef;
+  --lime-wash: #eaf1cb;
+  --accent-ink: #48632f;
+  --accent-border: #a8b67f;
+  --focus: #658d20;
+  --panel-radius: 10px;
+  --control-radius: 6px;
+  --page-top: clamp(18px, 3vw, 34px);
+  --page-bottom: clamp(26px, 4vw, 52px);
   --graph-paper: #f9faf0;
   --sans: 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Mono', 'Consolas', monospace;
   --math: Cambria, Georgia, serif;
   --panel-padding: 13px;
   --panel-gap: 13px;
-  --page-gutter: 4.3vw;
+  --page-gutter: max(15px, 4.3vw);
+  --studio-gutter: calc(100% / 18);
+  --studio-block-padding: calc(100dvh / 18);
+  --studio-gap: clamp(8px, 0.8vw, 14px);
 }

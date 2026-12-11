@@ -1,6 +1,9 @@
-import type { TutorPosition } from './tutorPosition.ts'
+import type { TutorPosition, TutorSize } from './tutorPosition.ts'
 import type { Equation, ObjectEntry } from './math.ts'
 import { lessons } from './lessons.ts'
+import type { Lesson } from './lessons.ts'
+import { lessonCatalog } from './education.ts'
+import type { ModuleContent } from './moduleContent.ts'
 import type { GraphSettings } from './Graph.tsx'
 import type { ConstructionMethod } from './vectorConstruction.ts'
 import type { HomeworkShelf } from './homework/completion.ts'
@@ -8,7 +11,10 @@ import { migrateDifficulty } from './homework/difficulty.ts'
 import { readDragPrecision } from './config/dragPrecision.ts'
 import type { DragPrecision } from './config/dragPrecision.ts'
 
+export type WorkspaceCategory = { id: string; name: string }
+
 export type Workspace = {
+  categoryId?: string
   id: string
   title: string
   objects: ObjectEntry[]
@@ -18,14 +24,28 @@ export type Workspace = {
 }
 type LessonState = { workspace: Workspace; stage: number; complete: boolean }
 export type Saved = {
-  mode: 'lesson' | 'sandbox' | 'homework'
+  mode:
+    | 'menu'
+    | 'modules'
+    | 'custom-modules'
+    | 'module'
+    | 'lesson'
+    | 'sandbox-picker'
+    | 'sandbox'
+    | 'homework'
+  moduleId?: string
+  lessonImportTarget?: string
+  modules?: ModuleContent[]
+  homeworkSection?: string
   lesson: number
-  sandbox: string
+  sandbox?: string
   workspaces: Workspace[]
+  workspaceCategories?: WorkspaceCategory[]
   lessons: LessonState[]
   muted: boolean
   volume?: number
   tutorPosition?: TutorPosition
+  tutorSize?: TutorSize
   dragPrecision?: DragPrecision
   homework?: HomeworkShelf
   homeworkQuestion?: string
@@ -37,20 +57,35 @@ export const newWorkspace = (title: string): Workspace => ({
   objects: [],
   equations: [],
 })
-export const lessonWorkspace = (index: number): Workspace => ({
-  id: lessons[index].id,
-  title: lessons[index].title,
-  objects: lessons[index].objects,
-  equations: lessons[index].equations,
+export const lessonWorkspace = (lesson: Lesson): Workspace => ({
+  id: lesson.id,
+  title: lesson.title,
+  objects: lesson.objects,
+  equations: lesson.equations,
 })
+export function removeSandboxWorkspace(data: Saved, id: string): Saved {
+  return withValidSandbox({ ...data, workspaces: data.workspaces.filter((item) => item.id !== id) })
+}
+
+function withValidSandbox(data: Saved): Saved {
+  if (data.workspaces.some((item) => item.id === data.sandbox)) return data
+  const sandbox = data.workspaces[0]?.id
+  return {
+    ...data,
+    sandbox,
+    mode: !sandbox && data.mode === 'sandbox' ? 'sandbox-picker' : data.mode,
+  }
+}
+
 export function load(): Saved {
   try {
     const raw = localStorage.getItem('no-curves-v1')
     if (raw) {
       const data = JSON.parse(raw) as Saved
-      if (data.workspaces.some((workspace) => workspace.id === data.sandbox)) {
+      if (Array.isArray(data.workspaces)) {
         const activeLesson = data.lessons[data.lesson]?.workspace.id
-        return {
+        const catalog = lessonCatalog(data.modules)
+        return withValidSandbox({
           ...data,
           dragPrecision: readDragPrecision(data.dragPrecision),
           homework: data.homework && {
@@ -62,17 +97,17 @@ export function load(): Saved {
           },
           lesson: Math.max(
             0,
-            lessons.findIndex((lesson) => lesson.id === activeLesson),
+            catalog.findIndex((lesson) => lesson.id === activeLesson),
           ),
-          lessons: lessons.map(
-            (lesson, index) =>
+          lessons: catalog.map(
+            (lesson) =>
               data.lessons.find((item) => item.workspace.id === lesson.id) ?? {
-                workspace: lessonWorkspace(index),
+                workspace: lessonWorkspace(lesson),
                 stage: 0,
                 complete: false,
               },
           ),
-        }
+        })
       }
     }
   } catch {
@@ -80,11 +115,15 @@ export function load(): Saved {
   }
   const sandbox = newWorkspace('My workspace')
   return {
-    mode: 'lesson',
+    mode: 'menu',
     lesson: 1,
     sandbox: sandbox.id,
     workspaces: [sandbox],
-    lessons: lessons.map((_, i) => ({ workspace: lessonWorkspace(i), stage: 0, complete: false })),
+    lessons: lessons.map((lesson) => ({
+      workspace: lessonWorkspace(lesson),
+      stage: 0,
+      complete: false,
+    })),
     muted: true,
   }
 }

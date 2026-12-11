@@ -6,6 +6,8 @@ import { rotationForBasis } from './rotationMotion.ts'
 import { scalarApproximation } from './scalarExpressions.ts'
 import type { ConstructionMethod } from './vectorConstruction.ts'
 import { vectorComponentPlots } from './componentScene.ts'
+import { matrixColumns, matrixOutline, matrixPlots } from './matrixScene.ts'
+import { angleOutline } from './angleScene.ts'
 
 function toPlot(name: string, value: Value, color: string, id?: string): Plot[] {
   if (value.kind === 'matrix') return []
@@ -32,9 +34,16 @@ export function makeGraphScene(
   instructional = false,
 ) {
   const { objectColors, resultColor } = graphStyle
+  const plottedMatrices = new Set<string>()
+  const operands = equation ? [equation.a, equation.b, equation.c] : []
   const plots = objects.flatMap((object, i) => {
     const value = values.get(object.name)
-    return value ? toPlot(object.name, value, objectColors[i % objectColors.length], object.id) : []
+    const color = objectColors[i % objectColors.length]
+    if (value?.kind === 'matrix' && (!equation || operands.includes(object.name))) {
+      plottedMatrices.add(object.name)
+      return matrixPlots(object.name, matrixColumns(value), color)
+    }
+    return value ? toPlot(object.name, value, color, object.id) : []
   })
   const showResult = step?.stage === 'result'
   const matrixName =
@@ -42,36 +51,26 @@ export function makeGraphScene(
   const matrix =
     values.get(matrixName ?? '') ??
     (equation?.op === 'expression' ? undefined : step?.operands?.[0])
-  const basis =
-    matrix?.kind === 'matrix'
-      ? matrix.cells[0].map((_, i) => matrix.cells.map((row) => row[i].toNumber()))
-      : []
+  const basis = matrixColumns(matrix)
   const validBasis = basis.length > 0 && basis.flat().every(Number.isFinite)
   const squareBasis = validBasis && basis.length > 1 && basis.length === basis[0].length
-  const transform = equation?.op === 'multiply' && squareBasis
+  const right = values.get(equation?.b ?? '') ?? step?.operands?.[1]
+  const transform = equation?.op === 'multiply' && squareBasis && right?.kind === 'vector'
   const determinantArea = equation?.op === 'determinant' && squareBasis && basis.length === 2
+  const determinantVolume = equation?.op === 'determinant' && squareBasis && basis.length === 3
   const area = determinantArea && showResult
   const rotation = validBasis ? rotationForBasis(basis, showResult) : undefined
-  if (validBasis && (!equation || equation.op === 'determinant' || transform)) {
-    basis.forEach((coords, i) => {
-      const identity = coords.map((_, j) => Number(i === j))
-      plots.push({
-        name: matrixName + ' e' + '₁₂₃'[i],
-        coords: transform && !showResult ? identity : coords,
-        enterFrom: transform ? identity : undefined,
-        duration: transform ? animation.transform : undefined,
-        rotation,
-        color: objectColors[(i + 2) % objectColors.length],
-      })
-    })
-  }
-
   if (equation) {
-    for (const [index, name] of [equation.a, equation.b].entries()) {
+    for (const [index, name] of operands.entries()) {
+      if (!name) continue
       const value =
         values.get(name) ?? (equation.op === 'expression' ? undefined : step?.operands?.[index])
-      if (value && !plots.some((item) => item.name === name))
+      if (value?.kind === 'matrix' && !plottedMatrices.has(name)) {
+        plots.push(...matrixPlots(name, matrixColumns(value), objectColors[3]))
+        plottedMatrices.add(name)
+      } else if (value && !plots.some((item) => item.name === name)) {
         plots.push(...toPlot(name, value, objectColors[3]))
+      }
     }
   }
 
@@ -87,6 +86,17 @@ export function makeGraphScene(
   const construction =
     vectorSum && (step?.visual?.kind === 'translate' || step?.visual?.kind === 'parallelogram')
   const guides: Plot[] = []
+  if (determinantVolume) {
+    const unit = basis.map((column, index) => column.map((_, axis) => Number(axis === index)))
+    if (instructional || showResult)
+      guides.push(
+        ...matrixOutline('$unit-volume', unit, objectColors[0]).map((plot) => ({
+          ...plot,
+          reference: true,
+        })),
+      )
+    if (showResult) guides.push(...matrixOutline('$mapped-volume', basis, resultColor))
+  }
   step?.arrows?.forEach((arrow, i) =>
     guides.push({
       name: arrow.label,
@@ -141,6 +151,18 @@ export function makeGraphScene(
     }
   }
 
+  if (step?.cells && step.stage !== 'result' && (equation?.op === 'ref' || equation?.op === 'rref'))
+    guides.push(
+      ...matrixPlots(
+        'Current matrix',
+        matrixColumns({
+          kind: 'matrix',
+          cells: step.cells,
+        }),
+        resultColor,
+      ),
+    )
+
   const showReferences = Boolean(
     instructional && equation && step && (step.stage !== 'inputs' || guides.length),
   )
@@ -157,12 +179,6 @@ export function makeGraphScene(
           color: objectColors[(i + 2) % objectColors.length],
         }),
       )
-      // The mapped basis is foreground while the original basis and vector remain in place.
-      plots
-        .filter((plot) => plot.name.startsWith(matrixName + ' e'))
-        .forEach((plot) => {
-          plot.reference = false
-        })
     }
     if (equation?.op === 'project' && b) {
       const magnitude = Math.hypot(...b.coords)
@@ -181,7 +197,33 @@ export function makeGraphScene(
   }
   const result = values.get(equation?.name ?? '')
   if (equation && result && showResult) {
-    const output = toPlot(equation.name, result, resultColor)
+    if (equation.op === 'angle' && a && b)
+      guides.push(...angleOutline(a.coords, b.coords, resultColor))
+    if (equation.op === 'distance' && a && b)
+      guides.push({
+        name: '$distance',
+        role: 'outline',
+        start: b.coords,
+        coords: a.coords,
+        color: resultColor,
+      })
+    const labels =
+      equation.op === 'rankNullity'
+        ? ['rank', 'nullity']
+        : equation.op === 'characteristic'
+          ? ['λ² coefficient', 'λ coefficient', 'constant']
+          : equation.op === 'eigenvalues'
+            ? ['λ₁', 'λ₂']
+            : undefined
+    const output = labels
+      ? matrixColumns(result).flatMap((coords, i): Plot[] =>
+          coords.every(Number.isFinite)
+            ? [{ name: labels[i], coords, color: resultColor, scalar: true }]
+            : [],
+        )
+      : result.kind === 'matrix'
+        ? matrixPlots(equation.name, matrixColumns(result), resultColor)
+        : toPlot(equation.name, result, resultColor)
     const original =
       equation.op === 'scale' || equation.op === 'multiply'
         ? b?.scalar && !a?.scalar
@@ -191,12 +233,12 @@ export function makeGraphScene(
           ? a
           : undefined
     for (const plot of output) {
-      if (original && original.coords.length === plot.coords.length) {
+      if (!plot.role && original && original.coords.length === plot.coords.length) {
         plot.enterFrom = original.coords
         plot.duration = equation.op === 'multiply' ? animation.transform : animation.move
         plot.rotation = transform ? rotation : undefined
       }
-      if (equation.op === 'project' && a)
+      if (equation.op === 'project' && a) {
         guides.push({
           name: '$projection',
           role: 'guide',
@@ -206,6 +248,14 @@ export function makeGraphScene(
           color: resultColor,
           duration: animation.move,
         })
+        guides.push({
+          name: 'Perpendicular residual',
+          role: 'guide',
+          start: plot.coords,
+          coords: a.coords,
+          color: objectColors[3],
+        })
+      }
       plots.push(plot)
     }
   }

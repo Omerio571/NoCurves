@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { vectorAdditionQuestions } from './vectorAddition.ts'
+import type { ReactNode } from 'react'
 import { difficulties, questionTypes, blankQuestion } from './model.ts'
 import type { Question } from './model.ts'
 import { importQuestion, exportQuestion } from './transfer.ts'
@@ -10,14 +10,22 @@ const empty: Shelf = { questions: [], progress: {} }
 
 export function Homework({
   shelf = empty,
+  questions,
+  official,
+  scope,
+  back,
   save,
   openQuestion,
 }: {
   shelf?: Shelf
+  questions: Question[]
+  official: Question[]
+  scope?: { module: string; section: string }
+  back: ReactNode
   save: (shelf: Shelf) => void
   openQuestion: (question: Question) => void
 }) {
-  const [selected, setSelected] = useState(vectorAdditionQuestions[0].id)
+  const [selected, setSelected] = useState('')
   const [filters, setFilters] = useState({
     module: '',
     section: '',
@@ -29,10 +37,7 @@ export function Homework({
   const [removing, setRemoving] = useState(false)
   const [notice, setNotice] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
-  const questions = [...vectorAdditionQuestions, ...shelf.questions].sort(
-    (a, b) => difficulties.indexOf(a.difficulty) - difficulties.indexOf(b.difficulty),
-  )
-  const mastery = sectionCompletion(vectorAdditionQuestions, shelf)
+  const mastery = official.length ? sectionCompletion(official, shelf) : undefined
   const modules = [...new Set(questions.map((item) => item.module))]
   const sections = [
     ...new Set(
@@ -56,7 +61,8 @@ export function Homework({
       (!filters.difficulty || item.difficulty === filters.difficulty) &&
       (!filters.status || status(item.id) === filters.status),
   )
-  const question = questions.find((item) => item.id === selected) ?? visible[0]
+  const question = visible.find((item) => item.id === selected)
+  const questionNumbers = new Map(questions.map((item, index) => [item.id, index + 1]))
   const custom = shelf.questions.some((item) => item.id === question?.id)
   const filterOptions = [
     ['module', 'Module', modules],
@@ -109,23 +115,30 @@ export function Homework({
   }
   return (
     <main className="homework">
+      <div className="education-back">{back}</div>
       <section className="heading">
         <div>
           <h1>
-            Homework<span>.</span>
+            {scope ? scope.section + ' homework' : 'Custom homework'}
+            <span>.</span>
           </h1>
-          <p>Practice by section, or build a question of your own.</p>
-          <p role="status" className={'section-completion ' + mastery.state.toLowerCase()}>
-            {mastery.state} · {mastery.percent}% ({mastery.count}/{mastery.total} regular)
-            {mastery.challenge ? ' · Deadly solved' : ''}
-          </p>
+          {!scope && <p>Create, import, or practice your own questions.</p>}
+          {scope && !official.length && (
+            <p>No official homework set is available for this section yet.</p>
+          )}
+          {mastery && (
+            <p role="status" className={'section-completion ' + mastery.state.toLowerCase()}>
+              {mastery.state} · {mastery.percent}% ({mastery.count}/{mastery.total} regular)
+              {mastery.challenge ? ' · Deadly solved' : ''}
+            </p>
+          )}
         </div>
         <div className="homework-actions">
           <button
             className="secondary"
             onClick={() => {
               setNotice('')
-              setDraft(blankQuestion())
+              setDraft({ ...blankQuestion(), ...scope })
             }}
           >
             + New question
@@ -177,11 +190,11 @@ export function Homework({
         <div className="homework-layout">
           <section className="panel question-browser" aria-label="Browse questions">
             <div className="panel-header">
-              <h2>Question bank</h2>
+              <h2>Question map</h2>
               <span>{visible.length}</span>
             </div>
             <div className="question-filters">
-              {filterOptions.map(([key, label, options]) => (
+              {(scope ? filterOptions.slice(2) : filterOptions).map(([key, label, options]) => (
                 <label key={key}>
                   {label}
                   <select
@@ -204,36 +217,48 @@ export function Homework({
                 </label>
               ))}
             </div>
-            <ul className="question-list">
+            <ol className="question-list">
               {visible.map((item) => (
                 <li
                   key={item.id}
-                  className={item.difficulty === 'Deadly' ? 'deadly-question' : undefined}
+                  data-difficulty={difficulties.indexOf(item.difficulty)}
+                  data-complete={status(item.id) === statuses[2]}
                 >
+                  <button className="question-level" onClick={() => openQuestion(item)}>
+                    <span className="level-number" aria-hidden="true">
+                      {questionNumbers.get(item.id)}
+                    </span>
+                    <strong>Question {questionNumbers.get(item.id)}</strong>
+                    <small>
+                      {item.difficulty === 'Deadly' ? 'Optional Deadly' : item.difficulty}
+                    </small>
+                    <span className="level-status">{status(item.id)}</span>
+                  </button>
                   <button
-                    aria-current={question?.id === item.id ? 'true' : undefined}
+                    type="button"
+                    className="level-details"
+                    aria-label={'Details for question ' + questionNumbers.get(item.id)}
+                    aria-expanded={selected === item.id}
                     onClick={() => show(item)}
                   >
-                    <span>
-                      {item.difficulty === 'Deadly' && '♨ Optional Deadly challenge · '}
-                      {item.prompt}
-                    </span>
-                    <small>
-                      {item.difficulty} · {item.type} · {status(item.id)}
-                    </small>
+                    ···
                   </button>
                 </li>
               ))}
-            </ul>
+            </ol>
             {!visible.length && (
-              <p className="homework-notice">No questions match these filters.</p>
+              <p className="homework-notice">
+                {questions.length ? 'No questions match these filters.' : 'No questions yet.'}
+              </p>
             )}
           </section>
           {question && (
             <article className="panel homework-question" key={question.id}>
               <div className="panel-header">
-                <h2>{question.section}</h2>
-                <span>{status(question.id)}</span>
+                <h2>Question {questionNumbers.get(question.id)}</h2>
+                <button className="secondary" onClick={() => setSelected('')}>
+                  Close details
+                </button>
               </div>
               <div className="homework-question-body">
                 <p className="section-label">
