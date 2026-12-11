@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Graph } from './Graph.tsx'
 import { CalculationPanel } from './CalculationPanel.tsx'
-import { ObjectCard, EquationCard } from './WorkspacePanel.tsx'
+import { ObjectCard, EquationCard, ReadValue } from './WorkspacePanel.tsx'
 import { ReorderList } from './ReorderList.tsx'
 import { reorderItems } from './workspaceEditing.ts'
 import { renameReference } from './expressionSyntax.ts'
@@ -78,12 +78,7 @@ export function MathStudio({
   const frame = timeline[playback.index]
   const equation = guidedDemo ? frame?.equation : (frame?.equation ?? selectedEquation)
   const step = frame?.step
-  const calculationStep = useMemo(
-    () => (guidedDemo && step ? { ...step, text: '' } : step),
-    [guidedDemo, step],
-  )
   const frameMethod = frame?.construction ?? method
-  const showResult = step?.stage === 'result'
   const scene = useMemo(
     () =>
       makeGraphScene(workspace.objects, result.values, equation, step, frameMethod, instructional),
@@ -333,11 +328,42 @@ export function MathStudio({
       </section>
 
       <section className="panel visualization">
-        <div className="panel-header">
+        <div className="panel-header visualization-header">
           <h2>Visualization</h2>
           <span className="live">
             <i /> LIVE GRAPH
           </span>
+          <div className="visualization-header-tools">
+            <div className="legend">
+              {scene.plots
+                .filter((item) => item.role !== 'outline')
+                .map((item) => (
+                  <span key={item.name}>
+                    <i style={{ background: item.color }} />
+                    {item.name}
+                  </span>
+                ))}
+            </div>
+            {scene.vectorSum && (
+              <select
+                aria-label="Vector construction"
+                value={method}
+                onChange={(event) => {
+                  seek(0)
+                  updateWorkspace((item) => ({
+                    ...item,
+                    construction: event.target.value as ConstructionMethod,
+                  }))
+                }}
+              >
+                {constructionMethods.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
         <Graph
           key={workspace.id}
@@ -347,6 +373,25 @@ export function MathStudio({
           area={scene.area}
           areaReference={scene.areaReference}
           showReferences={scene.showReferences}
+          annotation={
+            step ? (
+              <div className="visual-step-explanation calculation-graph-note">
+                <p>{step.text}</p>
+                {step.formula && <div className="formula">{step.formula}</div>}
+                {step.cells && (
+                  <ReadValue
+                    cells={step.cells}
+                    active={step.active}
+                    exact={step.exact}
+                    scalar={
+                      step.stage === 'result' &&
+                      result.values.get(equation?.name ?? '')?.kind === 'scalar'
+                    }
+                  />
+                )}
+              </div>
+            ) : undefined
+          }
           guided={(guidedDemo || guideCamera) && playback.playing && !suspended}
           fitPlots={() =>
             timeline
@@ -387,62 +432,36 @@ export function MathStudio({
                     ),
                   }))
           }
-        />
-        <div className="graph-caption">
-          <div className="legend">
-            {scene.plots
-              .filter((item) => item.role !== 'outline')
-              .map((item) => (
-                <span key={item.name}>
-                  <i style={{ background: item.color }} />
-                  {item.name}
-                </span>
-              ))}
-          </div>
-          {scene.vectorSum && (
-            <select
-              aria-label="Vector construction"
-              value={method}
-              onChange={(event) => {
+          playbackControls={
+            <CalculationPanel
+              equationName={equation?.name}
+              playback={playback}
+              length={timeline.length}
+              compact
+              showStepDetail={false}
+              scalar={false}
+              demonstration={Boolean(guidedDemo)}
+              canReplayAll={!guidedDemo && workspace.equations.length > 1}
+              replayAll={replayAll}
+              canIncludeDependencies={
+                !guidedDemo &&
+                related.some(
+                  (item) => item !== selectedEquation && result.calculations.has(item.name),
+                )
+              }
+              includeDependencies={includeDependencies}
+              toggleDependencies={() => {
+                setReplayAll(false)
+                setIncludeDependencies(!includeDependencies)
                 seek(0)
-                updateWorkspace((item) => ({
-                  ...item,
-                  construction: event.target.value as ConstructionMethod,
-                }))
               }}
-            >
-              {constructionMethods.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-        <CalculationPanel
-          equationName={equation?.name}
-          playback={playback}
-          length={timeline.length}
-          step={calculationStep}
-          scalar={showResult && result.values.get(equation?.name ?? '')?.kind === 'scalar'}
-          demonstration={Boolean(guidedDemo)}
-          canReplayAll={!guidedDemo && workspace.equations.length > 1}
-          replayAll={replayAll}
-          canIncludeDependencies={
-            !guidedDemo &&
-            related.some((item) => item !== selectedEquation && result.calculations.has(item.name))
+              toggleReplayAll={() => {
+                setReplayAll(!replayAll)
+                setIncludeDependencies(false)
+                seek(0)
+              }}
+            />
           }
-          includeDependencies={includeDependencies}
-          toggleDependencies={() => {
-            setReplayAll(false)
-            setIncludeDependencies(!includeDependencies)
-            seek(0)
-          }}
-          toggleReplayAll={() => {
-            setReplayAll(!replayAll)
-            setIncludeDependencies(false)
-            seek(0)
-          }}
         />
       </section>
 

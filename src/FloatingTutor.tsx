@@ -224,7 +224,7 @@ export function FloatingTutor({
         </button>
       </div>
       <div className="floating-tutor-body">
-        <Tutor {...tutor} playbackPaused={minimized || tutor.playbackPaused} />
+        <Tutor {...tutor} />
         {children && <div hidden={minimized}>{children}</div>}
       </div>
       {minimized && (

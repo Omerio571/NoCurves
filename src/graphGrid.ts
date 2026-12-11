@@ -3,12 +3,6 @@ import type { Point } from './graphCamera.ts'
 
 const { width, height } = graphStyle
 type Range = [number, number]
-const corners: Point[] = [
-  [0, 0],
-  [width, 0],
-  [0, height],
-  [width, height],
-]
 const keepVisible = (start: number, end: number) =>
   [Math.min(start, end), Math.max(start, end)] as Range
 
@@ -37,12 +31,18 @@ export function mostVisiblePlane(project: (coords: number[]) => Point) {
   )
 }
 
-export function visiblePlane(origin: Point, xTip: Point, yTip: Point) {
+export function visiblePlane(origin: Point, xTip: Point, yTip: Point, viewportHeight = height) {
   const [a, c] = [xTip[0] - origin[0], xTip[1] - origin[1]]
   const [b, d] = [yTip[0] - origin[0], yTip[1] - origin[1]]
   const determinant = a * d - b * c
   const span = Math.max(Math.hypot(a, c), Math.hypot(b, d))
   if (!span || Math.abs(determinant) < 1e-10 * span * span) return null
+  const corners: Point[] = [
+    [0, 0],
+    [width, 0],
+    [0, viewportHeight],
+    [width, viewportHeight],
+  ]
   const points = corners.map(([x, y]) => {
     const dx = x - origin[0],
       dy = y - origin[1]
@@ -79,10 +79,10 @@ export function gridLabel(value: number, interval: number) {
   return (Math.abs(value) < interval / 2 ? 0 : value).toFixed(Math.min(12, decimals))
 }
 
-export function visibleAxis(origin: Point, tip: Point): Range | null {
+export function visibleAxis(origin: Point, tip: Point, viewportHeight = height): Range | null {
   let min = -Infinity,
     max = Infinity
-  for (const [i, edge] of [width, height].entries()) {
+  for (const [i, edge] of [width, viewportHeight].entries()) {
     const delta = tip[i] - origin[i]
     if (Math.abs(delta) < 1e-12) {
       if (origin[i] < 0 || origin[i] > edge) return null

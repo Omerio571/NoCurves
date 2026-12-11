@@ -43,9 +43,11 @@ export type Saved = {
   workspaceCategories?: WorkspaceCategory[]
   lessons: LessonState[]
   muted: boolean
+  tutorVoice?: boolean
   volume?: number
   tutorPosition?: TutorPosition
   tutorSize?: TutorSize
+  tutorMinimized?: boolean
   dragPrecision?: DragPrecision
   homework?: HomeworkShelf
   homeworkQuestion?: string

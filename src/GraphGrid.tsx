@@ -10,16 +10,18 @@ import {
   visiblePlane,
 } from './graphGrid.ts'
 
-const { width, height } = graphStyle
+const { width } = graphStyle
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 export function GraphGrid({
+  viewportHeight: height,
   point,
   dimension,
   reference,
   transformedPoint,
   compareGrids = false,
 }: {
+  viewportHeight: number
   point: (coords: number[]) => Point
   dimension: number
   reference: boolean
@@ -37,7 +39,7 @@ export function GraphGrid({
     )
   const referenceGrid = reference && dimension === 2
   const originalBounds = compareGrids
-    ? visiblePlane(origin, planePoint([1, 0]), planePoint([0, 1]))
+    ? visiblePlane(origin, planePoint([1, 0]), planePoint([0, 1]), height)
     : undefined
   const originalInterval =
     originalBounds &&
@@ -49,7 +51,7 @@ export function GraphGrid({
       ),
     )
   function plane(project: (coords: number[]) => Point, transformed = false) {
-    const bounds = visiblePlane(project([]), project([1, 0]), project([0, 1]))
+    const bounds = visiblePlane(project([]), project([1, 0]), project([0, 1]), height)
     if (!bounds) return null
     const { x, y, pixelsPerUnit } = bounds
     const interval =
@@ -113,7 +115,7 @@ export function GraphGrid({
       )}
       {coordinateAxes.slice(0, dimension).map((axis, i) => {
         const tip = point(axis)
-        const range = visibleAxis(origin, tip)
+        const range = visibleAxis(origin, tip, height)
         const scale = Math.hypot(tip[0] - origin[0], tip[1] - origin[1])
         // Labels follow the axes. In Cartesian views, edge labels retain the scale after panning an axis offscreen.
         const edge = dimension < 3 && !range
@@ -123,6 +125,7 @@ export function GraphGrid({
             ? visibleAxis(
                 i === 0 ? [origin[0], height - 18] : [14, origin[1]],
                 i === 0 ? [tip[0], height - 18] : [14, tip[1]],
+                height,
               )
             : null)
         if (!ticks) return null

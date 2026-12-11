@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cameraSettings, graphStyle } from '../src/config/graph.ts'
+import { axisViews, cameraSettings, graphStyle } from '../src/config/graph.ts'
 import {
   dragOffsets,
   fitCamera,
@@ -53,6 +53,27 @@ function close(actual, expected) {
     assert.ok(Math.abs(value - expected[i]) < 1e-7, `${actual} vs ${expected}`),
   )
 }
+
+test('all six axis views show the perpendicular grid and support dragging in that plane', () => {
+  for (const { label, angle, tilt } of axisViews) {
+    const camera = { ...defaults, angle, tilt }
+    const depthAxis = 'XYZ'.indexOf(label[1])
+    const plane = [0, 1, 2].filter((axis) => axis !== depthAxis)
+    const project = (coords) => projectPoint(coords, camera, 3)
+    const origin = project([])
+    const depth = [0, 0, 0]
+    depth[depthAxis] = 3
+    close(project(depth), origin)
+    assert.deepEqual(mostVisiblePlane(project), plane)
+    for (const vertical of [false, true]) {
+      const offset = dragOffsets([20, -10], camera, 3, vertical)
+      close(project(offset), [origin[0] + (vertical && depthAxis !== 2 ? 0 : 20), origin[1] - 10])
+    }
+    const rotated = rotateCamera(camera, [20, tilt > 0 ? -15 : 15])
+    assert.notEqual(rotated.tilt, tilt)
+    assert.ok(screenOrigin(rotated).every(Number.isFinite))
+  }
+})
 
 test('cursor-anchored zoom and panning work independently of object coordinates in every view', () => {
   const coords = [-2, 3, 4]

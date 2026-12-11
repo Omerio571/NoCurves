@@ -30,6 +30,26 @@ test('weighted inner-product steps lead to exact √30 in dependency order', () 
   assert.equal(weighted[0].formula, 'r = uᵀ · A · u')
   assert.match(weighted[1].formula, /A = \[2, 0; 0, 3\]/)
   const mapped = weighted.find((step) => step.formula === 'Wv = (-6, 6)')
+  const weightingStart = weighted.find((step) => step.text.startsWith('Multiply the second vector'))
+  const weightingScene = makeGraphScene(
+    [u, A],
+    result.values,
+    r,
+    weightingStart,
+    'components',
+    true,
+  )
+  assert.deepEqual(weightingScene.motion.find(({ name }) => name === 'W column 2').coords, [0, 3])
+  assert.deepEqual(weightingScene.motion.find(({ name }) => name === 'Input v').coords, [-3, 2])
+  const rowPair = weighted.find((step) => step.text.startsWith('Pair each row'))
+  const pairScene = makeGraphScene([u, A], result.values, r, rowPair, 'components', true)
+  assert.deepEqual(pairScene.motion.find(({ name }) => name === 'Left row 1').coords, [2, 0])
+  assert.deepEqual(pairScene.motion.find(({ name }) => name === 'Right column 1').coords, [-3, 2])
+  const dotProduct = weighted.find((step) => step.phase === 'Take the dot product')
+  assert.deepEqual(dotProduct.arrows.find(({ label }) => label === 'Wv').end.map(String), [
+    '-6',
+    '6',
+  ])
   const scene = makeGraphScene([u, A], result.values, r, mapped, 'components', true)
   assert.deepEqual(scene.motion.find((plot) => plot.name === 'Wv').coords, [-6, 6])
   assert.equal(scene.motion.find((plot) => plot.name === 'u').reference, true)

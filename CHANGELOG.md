@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Professor Lambda can read questions and walkthroughs aloud with a local English voice, including while minimized. The minimized portrait is 25% smaller.
+- Saved the tutor’s minimized or expanded state across pages and sessions, and animated his mouth while speaking.
+- Added graph cues for weighted inner products, row-by-column multiplication, and intermediate matrix steps.
+
 - Added confirmation before opening an explanation, kept **Return to My Work** visible, and simplified the toolbox to Objects and Operations.
 
 - Professor Lambda reuses the browser’s audio session when you switch pages and unlocks sound on the first allowed interaction after a reload.

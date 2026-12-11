@@ -102,6 +102,7 @@ export function makeGraphScene(
       name: arrow.label,
       coords: arrow.end.map((value) => value.toNumber()),
       start: arrow.start?.map((value) => value.toNumber()),
+      scalar: arrow.scalar,
       color: objectColors[i % objectColors.length],
       duration: animation.move,
     }),
@@ -151,17 +152,35 @@ export function makeGraphScene(
     }
   }
 
-  if (step?.cells && step.stage !== 'result' && (equation?.op === 'ref' || equation?.op === 'rref'))
+  if (
+    step?.cells?.length &&
+    step.stage !== 'result' &&
+    equation &&
+    ['ref', 'rref', 'rankNullity', 'power', 'inverse'].includes(equation.op) &&
+    matrix?.kind === 'matrix'
+  ) {
+    const width = matrix.cells[0].length
+    const cells =
+      equation.op === 'inverse' ? step.cells.map((row) => row.slice(0, width)) : step.cells
     guides.push(
       ...matrixPlots(
         'Current matrix',
         matrixColumns({
           kind: 'matrix',
-          cells: step.cells,
+          cells,
         }),
         resultColor,
       ),
     )
+    if (equation.op === 'inverse' && step.cells[0].length === 2 * width)
+      guides.push(
+        ...matrixPlots(
+          'Right block',
+          matrixColumns({ kind: 'matrix', cells: step.cells.map((row) => row.slice(width)) }),
+          objectColors[3],
+        ),
+      )
+  }
 
   const showReferences = Boolean(
     instructional && equation && step && (step.stage !== 'inputs' || guides.length),

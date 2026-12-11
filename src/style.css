@@ -158,6 +158,9 @@ main {
   border-radius: var(--control-radius);
   background: var(--paper);
 }
+.calculation-graph-note {
+  overflow-wrap: anywhere;
+}
 .visual-demonstration-steps {
   padding: var(--panel-padding);
 }
@@ -463,6 +466,52 @@ h1 input {
   font-weight: 740;
   margin: 0;
 }
+.visualization,
+.visualization .graph-frame {
+  display: flex;
+  flex-direction: column;
+}
+.visualization .graph-frame,
+.visualization .graph {
+  flex: 1;
+}
+.visualization .graph {
+  min-height: 330px;
+}
+.visualization .graph::before {
+  display: block;
+  padding-top: var(--graph-natural-height);
+  content: '';
+}
+.visualization .graph svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+}
+.visualization-header {
+  flex-shrink: 0;
+  height: auto;
+  min-height: 45px;
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+.visualization-header .live {
+  margin-inline-start: auto;
+}
+.visualization-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.visualization-header-tools:empty {
+  display: none;
+}
+.visualization-header-tools select {
+  max-width: 100%;
+}
 .panel-icon {
   color: #68705f;
   font-size: 17px;
@@ -675,6 +724,35 @@ h1 input {
   background: var(--graph-paper);
   overflow: hidden;
 }
+.graph-frame-with-playback {
+  background: var(--graph-paper);
+}
+.graph-playback-dock {
+  padding: 6px 8px;
+}
+.calculation.calculation-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+}
+.calculation-compact .timeline {
+  flex: 1 1 80px;
+  min-width: min(70px, 100%);
+  width: auto;
+}
+.calculation-compact .playback {
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.calculation-compact .playback > button {
+  min-height: 24px;
+  height: auto;
+}
 .graph svg {
   display: block;
   width: 100%;
@@ -714,31 +792,52 @@ h1 input {
   fill: #66745c;
 }
 .view-controls,
-.zoom {
+.zoom,
+.axis-views {
   display: flex;
   border: 1px solid #d6dacc;
   background: #fffef8;
   border-radius: 5px;
   overflow: hidden;
-  position: absolute;
-  z-index: 1;
 }
 .view-controls {
+  position: absolute;
+  z-index: 1;
   top: 12px;
   left: 12px;
 }
-.zoom {
+.graph-camera-controls {
+  position: absolute;
+  z-index: 1;
   right: 12px;
   bottom: 12px;
+  display: flex;
+  gap: 4px;
+  max-width: calc(100% - 24px);
 }
 .view-controls button,
+.axis-views button,
 .zoom button {
   border: 0;
   padding: 5px 8px;
   font: 11px var(--mono);
   min-height: 26px;
 }
-.view-controls button[aria-pressed='true'] {
+.axis-views button {
+  min-width: 26px;
+  padding-inline: 4px;
+  border-radius: 0;
+  background: var(--paper);
+  white-space: nowrap;
+}
+.axis-views button + button {
+  border-left: 1px solid var(--rule);
+}
+.axis-views button:nth-child(4) {
+  border-left-width: 2px;
+}
+.view-controls button[aria-pressed='true'],
+.axis-views button[aria-pressed='true'] {
   background: #e3ebc7;
   font-weight: 700;
 }
@@ -766,6 +865,9 @@ h1 input {
   max-width: 63%;
   pointer-events: none;
 }
+.graph-help:has(+ .graph-camera-controls .axis-views) {
+  bottom: 50px;
+}
 .graph-caption {
   min-height: 38px;
   border-top: 1px solid var(--rule);
@@ -776,6 +878,7 @@ h1 input {
   gap: 8px;
 }
 .graph-caption select,
+.visualization-header-tools select,
 .speed select,
 .topic {
   border: 1px solid #d7ddce;
@@ -1038,6 +1141,7 @@ footer {
     grid-column: 1 / -1;
     grid-row: 1;
   }
+  .visualization .graph,
   .graph svg {
     min-height: 0;
   }

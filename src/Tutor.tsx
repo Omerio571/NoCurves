@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { tutorAudio } from './config/audio.ts'
 import { playTutorSyllable } from './tutorSound.ts'
+import { useTutorSpeech } from './useTutorSpeech.ts'
 
 const portrait = [
   '000001111100000',
@@ -37,6 +38,8 @@ export function Tutor({
   onMute,
   onVolume,
   audioReady,
+  voiceEnabled,
+  onVoiceToggle,
   playbackPaused = false,
   speed = 1,
 }: {
@@ -46,18 +49,42 @@ export function Tutor({
   onMute: () => void
   onVolume: (volume: number) => void
   audioReady: boolean
+  voiceEnabled: boolean
+  onVoiceToggle: () => void
   playbackPaused?: boolean
   speed?: number
 }) {
   const [length, setLength] = useState(0)
   const [paused, setPaused] = useState(false)
+  const [replay, setReplay] = useState(0)
+  const [mouthOpen, setMouthOpen] = useState(false)
   const [reducedMotion] = useState(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const canvas = useRef<HTMLCanvasElement>(null)
   const spoken = useRef(false)
   const revealed = useRef(false)
-  const talking = !paused && !playbackPaused && length < dialogue.length
+  const speech = useTutorSpeech({
+    dialogue,
+    enabled: voiceEnabled && !muted,
+    ready: audioReady,
+    paused: paused || playbackPaused,
+    volume,
+    speed,
+    replay,
+  })
+  const typing = !paused && !playbackPaused && length < dialogue.length && !speech.useVoice
+  const showTranscript = reducedMotion || (voiceEnabled && speech.available)
+  const talking = typing || speech.speaking
+  useEffect(() => {
+    if (!talking || reducedMotion) {
+      setMouthOpen(false)
+      return
+    }
+    setMouthOpen(true)
+    const timer = window.setInterval(() => setMouthOpen((open) => !open), tutorAudio.mouthFrameMs)
+    return () => window.clearInterval(timer)
+  }, [talking, reducedMotion])
   useEffect(() => {
     spoken.current = false
     revealed.current = false
@@ -68,7 +95,7 @@ export function Tutor({
     if (audioReady && !spoken.current && !revealed.current) setLength(0)
   }, [audioReady])
   useEffect(() => {
-    if (!talking) return
+    if (!typing) return
     const timer = window.setTimeout(() => {
       if (
         !muted &&
@@ -82,7 +109,7 @@ export function Tutor({
       setLength(length + 1)
     }, tutorAudio.characterDelay / speed)
     return () => window.clearTimeout(timer)
-  }, [dialogue, length, talking, muted, speed, audioReady])
+  }, [dialogue, length, typing, muted, speed, audioReady])
   useEffect(() => {
     const context = canvas.current?.getContext('2d')
     if (!context) return
@@ -93,14 +120,17 @@ export function Tutor({
         context.fillRect(x, y, 1, 1)
       }),
     )
-    if (!reducedMotion && talking && length % 10 < 5) {
-      context.fillStyle = palette[5]
-      context.fillRect(6, 9, 3, 1)
-    }
-  }, [length, talking, reducedMotion])
+    context.fillStyle = palette[4]
+    context.fillRect(6, 9, 3, 1)
+    if (mouthOpen) context.fillRect(6, 10, 3, 1)
+  }, [mouthOpen])
   return (
     <div className="tutor-content">
-      <div className="portrait">
+      <div
+        className="portrait"
+        data-speaking={speech.speaking || undefined}
+        data-mouth-open={mouthOpen || undefined}
+      >
         <canvas
           ref={canvas}
           width="15"
@@ -113,12 +143,15 @@ export function Tutor({
           Professor Lambda <span>YOUR TUTOR</span>
         </div>
         <p aria-hidden="true">
-          {reducedMotion ? dialogue : dialogue.slice(0, length)}
-          {!reducedMotion && talking && <b className="caret">▍</b>}
+          {showTranscript ? dialogue : dialogue.slice(0, length)}
+          {!showTranscript && typing && <b className="caret">▍</b>}
         </p>
         <p className="sr-only">{dialogue}</p>
         <div className="tutor-controls">
-          <button onClick={() => setPaused(!paused)} disabled={length >= dialogue.length}>
+          <button
+            onClick={() => setPaused(!paused)}
+            disabled={!dialogue || (!speech.useVoice && length >= dialogue.length)}
+          >
             {paused ? 'Resume' : 'Pause'}
           </button>
           <button
@@ -126,7 +159,7 @@ export function Tutor({
               revealed.current = true
               setLength(dialogue.length)
             }}
-            disabled={length >= dialogue.length}
+            disabled={showTranscript || length >= dialogue.length}
           >
             Show text
           </button>
@@ -134,9 +167,20 @@ export function Tutor({
             onClick={() => {
               setLength(0)
               setPaused(false)
+              setReplay((count) => count + 1)
             }}
           >
             Replay
+          </button>
+          <button
+            aria-pressed={voiceEnabled}
+            disabled={!speech.available}
+            title={
+              speech.available ? 'Read the dialogue aloud' : 'No local English voice available'
+            }
+            onClick={onVoiceToggle}
+          >
+            Voice {voiceEnabled && speech.available ? 'on' : 'off'}
           </button>
           <button
             aria-pressed={!muted}

@@ -67,9 +67,12 @@ export function calculate(
   const y = b?.cells ?? []
   const steps: Step[] = []
   const start = (text: string) => steps.push({ text, stage: 'inputs' })
-  const finish = (value: Value, text: string) => ({
+  const finish = (value: Value, text: string, arrows?: Step['arrows']) => ({
     value,
-    steps: [...steps, { text, cells: value.cells, exact: value.exact, stage: 'result' as const }],
+    steps: [
+      ...steps,
+      { text, cells: value.cells, exact: value.exact, stage: 'result' as const, arrows },
+    ],
   })
   const dot = dotProduct
   if (op === 'weightedDot') {
@@ -91,7 +94,14 @@ export function calculate(
           'An inner product needs positive-definite weights so every nonzero vector has strictly positive squared length.',
         )
     }
-    start('Multiply the second vector by the weight matrix.')
+    steps.push({
+      text: 'Multiply the second vector by the weight matrix. Each column of W is scaled by the corresponding coordinate of v.',
+      stage: 'inputs',
+      arrows: [
+        { label: 'Input v', end: y.map(([entry]) => entry) },
+        ...y.map((_, i) => ({ label: 'W column ' + (i + 1), end: weights.map((row) => row[i]) })),
+      ],
+    })
     const mapped = calculate('multiply', c, b)
     steps.push(
       ...mapped.steps
@@ -106,11 +116,12 @@ export function calculate(
         })),
     )
     const mappedVector = mapped.value.cells.map((row) => row[0])
+    const weightedArrow = { label: 'Wv', end: mappedVector }
     steps.push({
       phase: 'Apply the weight matrix',
       formula: 'Wv = (' + mappedVector.join(', ') + ')',
       text: 'The new vector Wv incorporates the weights. Take its dot product with the first vector.',
-      arrows: [{ label: 'Wv', end: mappedVector }],
+      arrows: [weightedArrow],
       cells: mapped.value.cells,
     })
     const product = calculate('dot', a, mapped.value)
@@ -120,10 +131,16 @@ export function calculate(
         .map((step) => ({
           ...step,
           phase: 'Take the dot product',
+          arrows: [
+            weightedArrow,
+            ...(
+              step.arrows ?? [{ label: 'First vector u', end: x.map(([entry]) => entry) }]
+            ).filter((arrow) => !(step.stage === 'inputs' && arrow.label === 'Second vector')),
+          ],
           operandFocus: step.active?.map((row) => ({ operand: 0, row })),
         })),
     )
-    return finish(product.value, 'Read the weighted inner product.')
+    return finish(product.value, 'Read the weighted inner product.', [weightedArrow])
   }
   if (a.exact || b?.exact) {
     const left = radicalFactor(a)
@@ -297,10 +314,17 @@ export function calculate(
   }
   if (op === 'dot' || op === 'project') {
     if (x.length !== y.length) throw Error('Both vectors must have the same number of components.')
-    start('Multiply matching components and add those products.')
     const left = x.map((row) => row[0])
     const right = y.map((row) => row[0])
     const product = dot(left, right)
+    steps.push({
+      text: 'Multiply matching components and add those products.',
+      stage: 'inputs',
+      arrows: [
+        { label: 'First vector', end: left },
+        { label: 'Second vector', end: right },
+      ],
+    })
     left.forEach((value, i) =>
       steps.push({
         text: 'Multiply the two components along the ' + 'xyz'[i] + ' axis.',
@@ -309,11 +333,13 @@ export function calculate(
         arrows: [
           { label: 'First component', end: left.map((_, j) => (i === j ? value : zero)) },
           { label: 'Second component', end: right.map((_, j) => (i === j ? right[i] : zero)) },
+          { label: 'Component product', end: [value.mul(right[i])], scalar: true },
         ],
       }),
     )
     steps.push({
       text: 'Sum the component products to find the dot product.',
+      arrows: [{ label: 'Sum of products', end: [product], scalar: true }],
       formula:
         left.map((v, i) => '(' + v + ' × ' + right[i] + ')').join(' + ') +
         ' = ' +
@@ -351,7 +377,21 @@ export function calculate(
       throw Error(
         'The first matrix needs one column for each row of the second object. Choose matching inner dimensions.',
       )
-    start('Pair each row of the first matrix with a column of the second object.')
+    const pair = (i: number, j: number) => ({
+      operandFocus: [
+        { operand: 0, row: i },
+        { operand: 1, column: j },
+      ],
+      arrows: [
+        { label: 'Left row ' + (i + 1), end: x[i] },
+        { label: 'Right column ' + (j + 1), end: y.map((row) => row[j]) },
+      ],
+    })
+    steps.push({
+      stage: 'inputs',
+      text: 'Pair each row of the first matrix with a column of the second object. Start with the first pair.',
+      ...pair(0, 0),
+    })
     if (b?.kind === 'vector') {
       steps.push({
         phase: 'Apply the matrix',
@@ -366,25 +406,23 @@ export function calculate(
       y[0].map((_, j) => {
         const column = y.map((line) => line[j])
         const result = dot(row, column)
+        const focus = pair(i, j)
         steps.push({
           text: 'Combine row ' + (i + 1) + ' with column ' + (j + 1) + '.',
           formula:
             row.map((v, k) => '(' + v + ' × ' + column[k] + ')').join(' + ') + ' = ' + result,
           cells: [row, column],
           active: [0, 1],
-          operandFocus: [
-            { operand: 0, row: i },
-            { operand: 1, column: j },
-          ],
-          arrows:
+          operandFocus: focus.operandFocus,
+          arrows: [
+            ...focus.arrows,
             b!.kind === 'vector'
-              ? [
-                  {
-                    label: 'Output ' + 'xyz'[i] + ' component',
-                    end: x.map((_, k) => (i === k ? result : zero)),
-                  },
-                ]
-              : undefined,
+              ? {
+                  label: 'Output ' + 'xyz'[i] + ' component',
+                  end: x.map((_, k) => (i === k ? result : zero)),
+                }
+              : { label: 'Entry (' + (i + 1) + ', ' + (j + 1) + ')', end: [result], scalar: true },
+          ],
         })
         return result
       }),
@@ -393,6 +431,13 @@ export function calculate(
   }
   if (op === 'transpose') {
     start('Read each original row in order.')
+    x.forEach((row, i) =>
+      steps.push({
+        text: 'Move row ' + (i + 1) + ' into column ' + (i + 1) + ' of the transpose.',
+        operandFocus: [{ operand: 0, row: i }],
+        arrows: [{ label: 'New column ' + (i + 1), end: row }],
+      }),
+    )
     return finish(
       { kind: 'matrix', cells: x[0].map((_, j) => x.map((row) => row[j])) },
       'Each original row becomes a column.',

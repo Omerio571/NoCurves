@@ -38,8 +38,9 @@ export const cameraSettings = {
   panSensitivity: 1,
   rotationSensitivity: 95,
   tiltSensitivity: 150,
-  minimumTilt: 0.19,
-  maximumTilt: 1.4,
+  minimumTilt: -Math.PI / 2,
+  maximumTilt: Math.PI / 2,
+  sideDragThreshold: 0.19,
   minimumZoom: 0.0001,
   maximumZoom: 10000,
   zoomFactor: 1.25,
@@ -49,3 +50,12 @@ export const cameraSettings = {
   fitPadding: 75,
   guidedPadding: 25,
 }
+
+export const axisViews = [
+  { label: '+X', angle: -Math.PI / 2, tilt: 0 },
+  { label: '+Y', angle: Math.PI, tilt: 0 },
+  { label: '+Z', angle: 0, tilt: Math.PI / 2 },
+  { label: '−X', angle: Math.PI / 2, tilt: 0 },
+  { label: '−Y', angle: 0, tilt: 0 },
+  { label: '−Z', angle: 0, tilt: -Math.PI / 2 },
+]

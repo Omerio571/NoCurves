@@ -62,7 +62,11 @@ export function panCamera(camera: GraphSettings, [dx, dy]: Point): GraphSettings
   }
 }
 
-export function rotateCamera(camera: GraphSettings, [dx, dy]: Point): GraphSettings {
+export function rotateCamera(
+  camera: GraphSettings,
+  [dx, dy]: Point,
+  center: Point = viewportCenter,
+): GraphSettings {
   const next = {
     ...camera,
     angle: camera.angle + dx / cameraSettings.rotationSensitivity,
@@ -73,12 +77,12 @@ export function rotateCamera(camera: GraphSettings, [dx, dy]: Point): GraphSetti
     ),
   }
   const [cx, cy] = screenOrigin(camera)
-  const pivot = dragOffsets([viewportCenter[0] - cx, viewportCenter[1] - cy], camera, 3, false)
+  const pivot = dragOffsets([center[0] - cx, center[1] - cy], camera, 3, false)
   const [x, y] = projectPoint(pivot, next, 3)
   return {
     ...next,
-    panX: (next.panX ?? 0) + viewportCenter[0] - x,
-    panY: (next.panY ?? 0) + viewportCenter[1] - y,
+    panX: (next.panX ?? 0) + center[0] - x,
+    panY: (next.panY ?? 0) + center[1] - y,
   }
 }
 
@@ -91,12 +95,19 @@ export function dragOffsets(
   const scale = unit * camera.zoom
   if (dimension === 1) return [dx / scale]
   if (dimension === 2) return [dx / scale, -dy / scale]
-  if (vertical) return [0, 0, -dy / (scale * Math.cos(camera.tilt))]
+  const sinTilt = Math.sin(camera.tilt)
+  const cosTilt = Math.cos(camera.tilt)
+  if (vertical && Math.abs(cosTilt) > 1e-8) return [0, 0, -dy / (scale * cosTilt)]
   const right = dx / scale
-  const ground = -dy / (scale * Math.sin(camera.tilt))
+  const up = -dy / scale
+  // Near a side view, XY is edge-on. Drag in the screen plane to keep
+  // the visible axes editable without amplifying movement along depth.
+  const sideView = Math.abs(camera.tilt) < cameraSettings.sideDragThreshold
+  const ground = sideView ? up * sinTilt : up / sinTilt
   return [
     right * Math.cos(camera.angle) + ground * Math.sin(camera.angle),
     -right * Math.sin(camera.angle) + ground * Math.cos(camera.angle),
+    ...(sideView ? [up * cosTilt] : []),
   ]
 }
 
@@ -117,11 +128,16 @@ function fitPoints(objects: FitObject[]) {
     .filter((point) => point.every(Number.isFinite))
 }
 
-export function needsFraming(objects: FitObject[], camera: GraphSettings, dimension: number) {
+export function needsFraming(
+  objects: FitObject[],
+  camera: GraphSettings,
+  dimension: number,
+  viewportHeight = height,
+) {
   const padding = cameraSettings.guidedPadding
   return fitPoints(objects).some((point) => {
     const [x, y] = projectPoint(point, camera, dimension)
-    return x < padding || x > width - padding || y < padding || y > height - padding
+    return x < padding || x > width - padding || y < padding || y > viewportHeight - padding
   })
 }
 
@@ -129,6 +145,7 @@ export function fitCamera(
   objects: FitObject[],
   camera: GraphSettings,
   dimension: number,
+  viewportHeight = height,
 ): GraphSettings {
   const points = fitPoints(objects)
   if (!points.length) return { ...cameraSettings.defaultView, view: camera.view }
@@ -146,7 +163,7 @@ export function fitCamera(
   const zoom = clamp(
     Math.min(
       (width - 2 * padding) / Math.max(right - left, unit),
-      (height - 2 * padding) / Math.max(bottom - top, unit),
+      (viewportHeight - 2 * padding) / Math.max(bottom - top, unit),
     ),
     cameraSettings.minimumZoom,
     cameraSettings.maximumZoom,
@@ -155,6 +172,6 @@ export function fitCamera(
     ...camera,
     zoom,
     panX: viewportCenter[0] - defaultOrigin[0] - ((left + right) / 2 - defaultOrigin[0]) * zoom,
-    panY: viewportCenter[1] - defaultOrigin[1] - ((top + bottom) / 2 - defaultOrigin[1]) * zoom,
+    panY: viewportHeight / 2 - defaultOrigin[1] - ((top + bottom) / 2 - defaultOrigin[1]) * zoom,
   }
 }

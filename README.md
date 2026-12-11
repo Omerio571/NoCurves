@@ -53,6 +53,8 @@ Open **Visual Demonstrations → Try a matrix** to edit a 2 × 2 matrix and drag
 
 Professor Lambda remembers the sound and volume settings in your browser. On a fresh visit, a click or keypress may be required before the browser lets him play sound.
 
+With **Voice on**, Professor Lambda reads aloud using an installed English voice when available. Minimize him to keep listening while you work, or restore the window to read the transcript.
+
 - Scroll over the graph to zoom toward the cursor. Drag empty space or middle-drag anywhere to pan. Drag a tip to edit the object.
 - In 3D, right-drag or Shift-drag empty space to orbit. Drag a tip in the xy plane, or Shift-drag it to change z.
 - **Fit All** frames the objects and constructions for the selected calculation. **Reset View** restores the default camera for the chosen view. With the graph focused, press **F**, **Home**, **+**, or **−**.

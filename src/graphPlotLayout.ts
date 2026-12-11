@@ -45,8 +45,9 @@ function labelPosition(
   name: string,
   occupied: LabelBox[],
   preferBelow: boolean,
+  height: number,
 ): Point | undefined {
-  const { labelOffset, width, height } = graphStyle
+  const { labelOffset, width } = graphStyle
   const leftGap = 4
   // Reserve room for italic glyphs and the outline stroke around the text.
   const textWidth = Math.min(width - 8, name.length * 10 + 4)
@@ -76,6 +77,7 @@ export function layoutGraphPlots(
   plots: Plot[],
   point: (coords: number[]) => Point,
   hideReferenceLabels: boolean,
+  viewportHeight = graphStyle.height,
 ) {
   const projected = plots.map((plot) => projectPlot(plot, point))
   const arrows = projected.filter(({ plot }) => !plot.scalar && !plot.role)
@@ -117,6 +119,7 @@ export function layoutGraphPlots(
               item.plot.name,
               occupied,
               item.plot.role === 'checkpoint',
+              viewportHeight,
             ),
     }))
     .sort(

@@ -37,6 +37,7 @@ import { SandboxWorkspaces } from './SandboxWorkspaces.tsx'
 import { findEducationSection, getSectionQuestions } from './education.ts'
 import { playTutorSyllable, setTutorAudioVolume, unlockTutorAudio } from './tutorSound.ts'
 import { useTutorAudio } from './useTutorAudio.ts'
+import { tutorReadingTime } from './tutorSpeech.ts'
 import './style.css'
 import './homework/homework.css'
 
@@ -152,7 +153,6 @@ function App() {
   const formulaOverlay = Boolean(formulaHelp || pendingFormula)
   const formulaReturn = useRef<{ focus: Element | null; x: number; y: number }>(undefined)
   const [hint, setHint] = useState(false)
-  const [tutorMinimized, setTutorMinimized] = useState(false)
   const [homeworkHint, setHomeworkHint] = useState<string>()
   const [sandboxTutor, setSandboxTutor] = useState(false)
   const method = workspace.construction ?? 'components'
@@ -185,9 +185,14 @@ function App() {
     timeline.length,
     example ? 0 : null,
     guidedDemo
-      ? (index) =>
-          guidedDemo.frames[index]?.holdMs ??
-          dialogueStepDuration(guidedDemo.frames[index]?.step.text)
+      ? (index) => {
+          const frame = guidedDemo.frames[index]
+          const text = frame?.step.text || frame?.step.formula
+          const duration = frame?.holdMs ?? dialogueStepDuration(text)
+          return !data.muted && data.tutorVoice !== false
+            ? Math.max(duration, tutorReadingTime(text))
+            : duration
+        }
       : undefined,
     work?.calculation?.playback,
     formulaOverlay,
@@ -201,12 +206,28 @@ function App() {
     muted: data.muted,
     volume: tutorVolume,
     audioReady,
+    voiceEnabled: data.tutorVoice !== false,
+    onVoiceToggle: () =>
+      setData((current) => ({ ...current, tutorVoice: current.tutorVoice === false })),
     onMute: () => {
       setTutorAudioVolume(data.muted ? tutorVolume : 0)
       if (data.muted) void unlockTutorAudio()
       setData((current) => ({ ...current, muted: !current.muted }))
     },
     onVolume: (volume: number) => setData((current) => ({ ...current, volume })),
+  }
+  const tutorLayout = {
+    savedPosition: data.tutorPosition,
+    savedSize: data.tutorSize,
+    saveSize: (
+      tutorPosition: NonNullable<Saved['tutorPosition']>,
+      tutorSize: NonNullable<Saved['tutorSize']>,
+    ) => setData((current) => ({ ...current, tutorPosition, tutorSize })),
+    savePosition: (tutorPosition: NonNullable<Saved['tutorPosition']>) =>
+      setData((current) => ({ ...current, tutorPosition })),
+    minimized: data.tutorMinimized ?? Boolean(question),
+    setMinimized: (tutorMinimized: boolean) =>
+      setData((current) => ({ ...current, tutorMinimized })),
   }
   const tutorDialogue = inLesson
     ? (example?.intro ?? lesson.dialogue[stage])
@@ -215,10 +236,18 @@ function App() {
         ? step.text || step.formula || 'Follow the calculation.'
         : 'This question has no authored solution. Return to your workspace to continue exploring.'
       : question
-        ? homeworkHint
+        ? (homeworkHint ?? question.prompt)
         : data.mode === 'sandbox' && sandboxTutor
           ? 'Start with an object or a formula from the toolbox. Choose an equation to step through its calculation.'
           : undefined
+  const tutorVisible = tutorDialogue !== undefined || Boolean(formulaHelp)
+  useEffect(() => {
+    if (!tutorVisible || data.tutorMinimized !== undefined) return
+    setData((current) => ({
+      ...current,
+      tutorMinimized: current.tutorMinimized ?? Boolean(question),
+    }))
+  }, [tutorVisible, data.tutorMinimized, question, setData])
 
   const calculation = () => ({
     selected,
@@ -293,7 +322,6 @@ function App() {
   function beginDemonstration() {
     if (!question) return
     setHomeworkHint(undefined)
-    setTutorMinimized(false)
     const checkpoint = calculation()
     changeWork((item) => ({ ...item, calculation: checkpoint }))
     setBeforeDemo(checkpoint)
@@ -358,7 +386,6 @@ function App() {
     setSandboxTutor(false)
     setExampleIndex(0)
     setExampleEdit(undefined)
-    if (mode === 'lesson') setTutorMinimized(false)
     if (question) {
       const snapshot = beforeDemo ?? calculation()
       changeWork((item) => ({ ...item, calculation: snapshot }))
@@ -520,7 +547,6 @@ function App() {
                 className="secondary"
                 onClick={() => {
                   setSandboxTutor(true)
-                  setTutorMinimized(false)
                 }}
               >
                 Ask Professor Lambda
@@ -648,7 +674,6 @@ function App() {
                 guided={Boolean(guidedDemo)}
                 showHint={(message) => {
                   setHomeworkHint(message)
-                  setTutorMinimized(false)
                 }}
               />
             ) : (
@@ -825,14 +850,7 @@ function App() {
             dialogue={tutorDialogue}
             playbackPaused={formulaOverlay || (Boolean(guidedDemo) && playback.paused)}
             speed={guidedDemo ? playback.speed : 1}
-            savedPosition={data.tutorPosition}
-            savedSize={data.tutorSize}
-            saveSize={(tutorPosition, tutorSize) =>
-              setData((current) => ({ ...current, tutorPosition, tutorSize }))
-            }
-            savePosition={(tutorPosition) => setData((current) => ({ ...current, tutorPosition }))}
-            minimized={tutorMinimized}
-            setMinimized={setTutorMinimized}
+            {...tutorLayout}
           >
             {inLesson && (
               <div className="tutor-lesson-actions">
@@ -862,6 +880,7 @@ function App() {
           close={closeFormula}
           openFormula={openFormula}
           tutor={tutor}
+          tutorLayout={tutorLayout}
           dragPrecision={readDragPrecision(data.dragPrecision)}
           suspended={Boolean(pendingFormula)}
         />

@@ -7,12 +7,16 @@ import { MathStudio } from './MathStudio.tsx'
 import { prepareCalculation } from './calculationSteps.ts'
 import { dialogueStepDuration } from './config/animation.ts'
 import { usePlayback } from './usePlayback.ts'
+import { tutorReadingTime } from './tutorSpeech.ts'
 import type { DragPrecision } from './config/dragPrecision.ts'
-import type { TutorPosition, TutorSize } from './tutorPosition.ts'
 
 type TutorControls = Pick<
   ComponentProps<typeof FloatingTutor>,
-  'muted' | 'volume' | 'onMute' | 'onVolume' | 'audioReady'
+  'muted' | 'volume' | 'onMute' | 'onVolume' | 'audioReady' | 'voiceEnabled' | 'onVoiceToggle'
+>
+type TutorLayout = Pick<
+  ComponentProps<typeof FloatingTutor>,
+  'savedPosition' | 'savedSize' | 'savePosition' | 'saveSize' | 'minimized' | 'setMinimized'
 >
 
 export function FormulaExplanation({
@@ -20,6 +24,7 @@ export function FormulaExplanation({
   close,
   openFormula,
   tutor,
+  tutorLayout,
   dragPrecision,
   suspended,
 }: {
@@ -27,6 +32,7 @@ export function FormulaExplanation({
   close: () => void
   openFormula: (id: string) => void
   tutor: TutorControls
+  tutorLayout: TutorLayout
   dragPrecision: DragPrecision
   suspended: boolean
 }) {
@@ -46,6 +52,7 @@ export function FormulaExplanation({
       close={close}
       openFormula={openFormula}
       tutor={tutor}
+      tutorLayout={tutorLayout}
       initialPrecision={dragPrecision}
       suspended={suspended}
     />
@@ -57,6 +64,7 @@ function FormulaStudio({
   close,
   openFormula,
   tutor,
+  tutorLayout,
   initialPrecision,
   suspended,
 }: {
@@ -64,6 +72,7 @@ function FormulaStudio({
   close: () => void
   openFormula: (id: string) => void
   tutor: TutorControls
+  tutorLayout: TutorLayout
   initialPrecision: DragPrecision
   suspended: boolean
 }) {
@@ -72,9 +81,6 @@ function FormulaStudio({
   const [replayAll, setReplayAll] = useState(false)
   const [includeDependencies, setIncludeDependencies] = useState(false)
   const [dragPrecision, setDragPrecision] = useState(initialPrecision)
-  const [minimized, setMinimized] = useState(false)
-  const [tutorPosition, setTutorPosition] = useState<TutorPosition>()
-  const [tutorSize, setTutorSize] = useState<TutorSize>()
   const title = useRef<HTMLHeadingElement>(null)
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
@@ -99,7 +105,12 @@ function FormulaStudio({
   const playback = usePlayback(
     calculation.timeline.length,
     0,
-    (index) => dialogueStepDuration(calculation.timeline[index]?.step.text),
+    (index) => {
+      const text = index === 0 ? entry.note.reason : calculation.timeline[index]?.step.text
+      return !tutor.muted && tutor.voiceEnabled
+        ? Math.max(tutorReadingTime(text), dialogueStepDuration(text))
+        : dialogueStepDuration(text)
+    },
     undefined,
     suspended,
   )
@@ -161,15 +172,7 @@ function FormulaStudio({
         dialogue={playback.index === 0 ? entry.note.reason : (step?.text ?? entry.note.reason)}
         playbackPaused={playback.paused || suspended}
         speed={playback.speed}
-        savedPosition={tutorPosition}
-        savedSize={tutorSize}
-        savePosition={setTutorPosition}
-        saveSize={(position, size) => {
-          setTutorPosition(position)
-          setTutorSize(size)
-        }}
-        minimized={minimized}
-        setMinimized={setMinimized}
+        {...tutorLayout}
       />
     </main>
   )

@@ -54,7 +54,7 @@ export type ExactDisplay =
   | { type: 'expression'; text: string; approximation?: string; numeric?: number }
 export type Value = { kind: Kind; cells: Fraction[][]; exact?: ExactDisplay }
 export type Step = {
-  arrows?: { label: string; end: Fraction[]; start?: Fraction[] }[]
+  arrows?: { label: string; end: Fraction[]; start?: Fraction[]; scalar?: boolean }[]
   visual?: VectorVisual
   text: string
   formula?: string

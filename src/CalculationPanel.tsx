@@ -56,6 +56,7 @@ export function CalculationPanel({
   toggleReplayAll,
   demonstration = false,
   showStepDetail = true,
+  compact = false,
 }: {
   equationName?: string
   playback: Playback
@@ -70,10 +71,11 @@ export function CalculationPanel({
   toggleReplayAll?: () => void
   demonstration?: boolean
   showStepDetail?: boolean
+  compact?: boolean
 }) {
   const { index, manual, playing, seek, speed, setSpeed, toggleManual, togglePlay } = playback
   return (
-    <div className="calculation">
+    <div className={compact ? 'calculation calculation-compact' : 'calculation'}>
       <div className="calculation-heading">
         <span className="section-label">
           {demonstration ? 'Solution steps' : 'Calculation'}{' '}
