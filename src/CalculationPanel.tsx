@@ -120,7 +120,7 @@ export function CalculationPanel({
           ↶
         </button>
         <button
-          title="Previous step"
+          title="Previous step (←)"
           aria-label="Previous step"
           disabled={index === 0}
           onClick={() => seek(index - 1)}
@@ -136,7 +136,7 @@ export function CalculationPanel({
           {playing ? 'Ⅱ' : '▶'}
         </button>
         <button
-          title="Next step"
+          title="Next step (→)"
           aria-label="Next step"
           disabled={index >= length - 1}
           onClick={() => seek(index + 1)}

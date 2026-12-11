@@ -105,6 +105,28 @@ a {
   flex-wrap: wrap;
   gap: 6px 10px;
 }
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-color: #627361;
+  border-radius: var(--control-radius);
+  color: inherit;
+}
+.theme-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-toggle[aria-pressed='true'] {
+  background: var(--lime-wash);
+}
 .save-status {
   justify-self: end;
   display: flex;
@@ -343,9 +365,9 @@ main {
 }
 .mode-tag {
   padding: 4px 7px;
-  color: #3b491c;
-  background: #e7edca;
-  border: 1px solid #dce4bb;
+  color: var(--accent-ink);
+  background: var(--lime-wash);
+  border: 1px solid var(--accent-border);
   font: 700 11px var(--mono);
   letter-spacing: 0.075em;
 }
@@ -369,7 +391,7 @@ h1 > span {
 h1 input {
   background: transparent;
   border: 0;
-  border-bottom: 1px dashed #b2b7a5;
+  border-bottom: 1px dashed var(--rule-strong);
   width: min(100%, 8.5em);
   padding: 0;
   font: inherit;
@@ -404,7 +426,7 @@ h1 input {
   border: 1px solid var(--rule);
   border-radius: 6px;
   overflow: hidden;
-  background: #fafaf4;
+  background: var(--paper-raised);
 }
 .stages button {
   text-align: left;
@@ -423,15 +445,15 @@ h1 input {
   width: 20px;
   height: 20px;
   margin-right: 7px;
-  background: #ebede2;
-  color: #575e51;
+  background: var(--paper-raised);
+  color: var(--muted);
   font: 11px var(--mono);
   border-radius: 3px;
 }
 .stages button[aria-current='step'] {
   box-shadow: inset 0 -2px #809e33;
   background: var(--lime-wash);
-  color: #303b1f;
+  color: var(--accent-ink);
   font-weight: 700;
 }
 .stages button[aria-current='step'] span {
@@ -496,8 +518,68 @@ h1 input {
   flex-wrap: wrap;
   padding-block: 6px;
 }
-.visualization-header .live {
-  margin-inline-start: auto;
+.visualization-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.graph-focus-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.graph-focus-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.studio-graph-focus > :not(.visualization) {
+  display: none;
+}
+.studio-graph-focus > .visualization {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+body:has(.studio-graph-focus) {
+  overflow: hidden;
+}
+.studio-graph-focus .graph::before {
+  content: none;
+}
+.studio-graph-focus .graph {
+  min-height: 0;
+}
+.studio-graph-focus .graph-annotation {
+  max-height: 55%;
+  overflow: auto;
+  pointer-events: auto;
+}
+.focused-step-heading {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.focused-step-values {
+  margin-top: 6px;
+}
+.focused-step-values,
+.focused-step-operand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 .visualization-header-tools {
   display: flex;
@@ -513,7 +595,7 @@ h1 input {
   max-width: 100%;
 }
 .panel-icon {
-  color: #68705f;
+  color: var(--muted);
   font-size: 17px;
 }
 .workspace-body,
@@ -530,7 +612,7 @@ h1 input {
   text-transform: uppercase;
   font: 700 11px var(--mono);
   letter-spacing: 0.08em;
-  color: #56604f;
+  color: var(--muted);
 }
 .add-objects {
   display: grid;
@@ -540,10 +622,10 @@ h1 input {
 }
 .add-objects button,
 .calculation-heading button {
-  border: 1px solid #dce0d3;
+  border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 6px 2px;
-  background: #f7f8f1;
+  background: var(--paper-raised);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -551,10 +633,10 @@ h1 input {
 .equation-card {
   margin: 7px 0;
   padding: 7px 9px 9px;
-  border: 1px solid #e0e2d8;
-  border-left: 3px solid #aeb5a4;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-strong);
   border-radius: 4px;
-  background: #f9faf3;
+  background: var(--paper-raised);
 }
 .object-top {
   display: flex;
@@ -565,13 +647,13 @@ h1 input {
 }
 .object-top button:not(.equation-select) {
   font-size: 17px;
-  color: #687062;
+  color: var(--muted);
   line-height: 1;
   padding: 2px 3px 3px;
 }
 .kind,
 .equation-select {
-  color: #5f685a;
+  color: var(--muted);
   text-transform: uppercase;
   font: 700 10px var(--mono);
   letter-spacing: 0.07em;
@@ -599,10 +681,10 @@ h1 input {
   padding: 2px 3px;
 }
 .math-name:hover {
-  border-color: #d5dac9;
+  border-color: var(--rule);
 }
 .equals {
-  color: #5c6357;
+  color: var(--muted);
   padding-right: 3px;
 }
 .matrix {
@@ -622,7 +704,7 @@ h1 input {
   top: 0;
   bottom: 0;
   width: 4px;
-  border: 1px solid #71796b;
+  border: 1px solid var(--rule-strong);
   pointer-events: none;
 }
 .matrix::before {
@@ -635,8 +717,8 @@ h1 input {
 }
 .matrix input,
 .scalar-field input {
-  background: #fffef9;
-  border: 1px solid #e0e2d7;
+  background: var(--paper);
+  border: 1px solid var(--rule);
   font: 15px var(--math);
   text-align: center;
   min-width: 0;
@@ -649,7 +731,7 @@ h1 input {
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 6px;
-  color: #667061;
+  color: var(--muted);
   font: 10px var(--mono);
 }
 .dimensions select {
@@ -662,28 +744,28 @@ h1 input {
   margin-bottom: 8px;
 }
 .equation-card.selected {
-  border-left-color: #6e9559;
-  background: #f0f4e8;
+  border-left-color: var(--accent-border);
+  background: var(--selection-paper);
 }
 .equation-expression {
   gap: 3px;
   flex-wrap: wrap;
 }
 .operand {
-  background: #fffffa;
-  border: 1px solid #d5dbc9;
+  background: var(--paper);
+  border: 1px solid var(--rule);
   border-radius: 3px;
   min-width: 0;
   max-width: 69px;
   font: italic 16px var(--math);
 }
 .equation-result {
-  color: #285f45;
+  color: var(--positive-ink);
   margin-left: 8px;
 }
 .read-value {
   font: 16px var(--math);
-  color: #2c4337;
+  color: var(--ink);
   text-align: center;
 }
 .read-value > span {
@@ -692,7 +774,7 @@ h1 input {
   overflow-wrap: anywhere;
 }
 .highlight {
-  background: #e7edd2;
+  background: var(--lime-wash);
 }
 .fraction {
   display: inline-flex;
@@ -706,15 +788,15 @@ h1 input {
 }
 .error,
 .empty {
-  color: #7c3527;
+  color: var(--error-ink);
   font-size: 12px;
   margin: 6px 0 0;
 }
 .empty {
-  color: #65705f;
+  color: var(--muted);
 }
 .live {
-  color: #5b6952;
+  color: var(--muted);
   font: 700 10px var(--mono);
   letter-spacing: 0.07em;
   white-space: nowrap;
@@ -777,7 +859,7 @@ h1 input {
 }
 .ticks {
   font: 10px var(--mono);
-  fill: #626b60;
+  fill: var(--muted);
   pointer-events: none;
 }
 .axis-label,
@@ -789,14 +871,14 @@ h1 input {
   pointer-events: none;
 }
 .axis-label {
-  fill: #66745c;
+  fill: var(--muted);
 }
 .view-controls,
 .zoom,
 .axis-views {
   display: flex;
-  border: 1px solid #d6dacc;
-  background: #fffef8;
+  border: 1px solid var(--rule);
+  background: var(--paper);
   border-radius: 5px;
   overflow: hidden;
 }
@@ -838,7 +920,7 @@ h1 input {
 }
 .view-controls button[aria-pressed='true'],
 .axis-views button[aria-pressed='true'] {
-  background: #e3ebc7;
+  background: var(--lime-wash);
   font-weight: 700;
 }
 .view-controls .drag-precision {
@@ -860,7 +942,7 @@ h1 input {
   position: absolute;
   left: 12px;
   bottom: 17px;
-  color: #586452;
+  color: var(--muted);
   font: 10px var(--mono);
   max-width: 63%;
   pointer-events: none;
@@ -879,10 +961,9 @@ h1 input {
 }
 .graph-caption select,
 .visualization-header-tools select,
-.speed select,
-.topic {
-  border: 1px solid #d7ddce;
-  background: #fafbf4;
+.speed select {
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
   border-radius: 4px;
   padding: 4px 6px;
   font-size: 11px;
@@ -907,7 +988,7 @@ h1 input {
 .calculation {
   border-top: 1px solid var(--rule);
   padding: 9px 12px 10px;
-  background: #fcfcf6;
+  background: var(--paper);
 }
 .calculation-heading {
   display: flex;
@@ -917,7 +998,7 @@ h1 input {
   flex-wrap: wrap;
 }
 .calculation-heading b {
-  color: #395823;
+  color: var(--accent-ink);
   margin-left: 4px;
 }
 .calculation-heading button {
@@ -925,8 +1006,8 @@ h1 input {
   padding: 4px 6px;
 }
 .calculation-heading button[aria-pressed='true'] {
-  background: #e3ebc7;
-  border-color: #bdca9c;
+  background: var(--lime-wash);
+  border-color: var(--accent-border);
 }
 .step-detail {
   display: flex;
@@ -937,7 +1018,7 @@ h1 input {
 }
 .step-detail p {
   font-size: 12px;
-  color: #45503f;
+  color: var(--muted);
   margin: 3px 0;
 }
 .formula {
@@ -963,34 +1044,35 @@ h1 input {
   height: 27px;
   line-height: 1;
   padding: 0 5px;
-  border: 1px solid #dce0d3;
+  border: 1px solid var(--rule);
   border-radius: 4px;
-  background: #f7f8f0;
+  background: var(--paper-raised);
   font-size: 17px;
 }
 .playback .play {
   background: var(--acid);
-  border-color: #bacd61;
+  border-color: var(--accent-border);
   font-size: 12px;
   min-width: 41px;
 }
 .speed select {
   padding: 3px;
 }
-.topic {
-  display: block;
-  width: 100%;
-  margin: 8px 0 12px;
+.toolbox details.tool-group {
+  border-bottom: 1px solid var(--rule);
 }
-.tool-group h3 {
-  margin: 13px 0 5px;
-  color: #697263;
-  font-size: 11px;
+.toolbox .tool-group summary {
+  padding: 8px 4px;
+  cursor: pointer;
+  font-size: 12px;
   font-weight: 650;
+}
+.toolbox .tool-group[open] {
+  padding-bottom: 4px;
 }
 .tool {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) 10px;
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
   gap: 4px;
   width: 100%;
@@ -1001,22 +1083,17 @@ h1 input {
   border-radius: 4px;
 }
 .tool:hover {
-  background: #f0f3e4;
+  background: var(--lime-wash);
 }
 .tool-symbol {
   display: grid;
   place-items: center;
   height: 22px;
-  border: 1px solid #e3e7da;
+  border: 1px solid var(--rule);
   border-radius: 3px;
-  background: #f5f7ed;
-  color: #58694c;
+  background: var(--paper-raised);
+  color: var(--muted);
   font: 700 13px var(--math);
-}
-.tool-arrow {
-  color: #718065;
-  text-align: right;
-  font-size: 11px;
 }
 .tutor-content {
   display: flex;
@@ -1029,11 +1106,11 @@ h1 input {
   place-items: center;
   min-width: 74px;
   height: 74px;
-  border: 1px solid #d3dcc2;
-  background-color: #e1e8d4;
+  border: 1px solid var(--accent-border);
+  background-color: var(--portrait-paper);
   background-image:
-    linear-gradient(#d7e0c8 1px, transparent 1px),
-    linear-gradient(90deg, #d7e0c8 1px, transparent 1px);
+    linear-gradient(var(--portrait-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--portrait-grid) 1px, transparent 1px);
   background-size: 8px 8px;
   overflow: hidden;
 }
@@ -1057,16 +1134,16 @@ h1 input {
   margin-left: 5px;
   font: 9px var(--mono);
   letter-spacing: 0.04em;
-  color: #596650;
+  color: var(--muted);
 }
 .tutor-copy p {
   margin: 4px 0;
   min-height: 2.5em;
   font-size: 13px;
-  color: #3c4838;
+  color: var(--ink);
 }
 .caret {
-  color: #5b8228;
+  color: var(--accent-ink);
 }
 .tutor-controls {
   display: flex;
@@ -1075,7 +1152,7 @@ h1 input {
 }
 .tutor-controls button {
   padding: 0;
-  color: #4d6343;
+  color: var(--accent-ink);
   font: 10px var(--mono);
   text-decoration: underline;
 }
@@ -1087,7 +1164,7 @@ h1 input {
 }
 .practice {
   flex: 1 1 100%;
-  border-top: 1px solid #d5dacb;
+  border-top: 1px solid var(--rule);
   padding: 10px 0 0;
 }
 .practice h2 {
@@ -1106,7 +1183,7 @@ h1 input {
 .practice input {
   width: 75px;
   padding: 4px 6px;
-  border: 1px solid #c7ccba;
+  border: 1px solid var(--rule);
   border-radius: 4px;
 }
 footer {
@@ -1114,7 +1191,7 @@ footer {
   justify-content: space-between;
   gap: 8px;
   padding: 15px var(--page-gutter);
-  color: #626b5c;
+  color: var(--muted);
   font: 11px var(--mono);
 }
 .sr-only {
@@ -1208,7 +1285,7 @@ footer {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--rule);
-  background: #f6f7ee;
+  background: var(--paper-raised);
   border-radius: 4px;
 }
 .toolbox-tabs button {
@@ -1246,7 +1323,7 @@ footer {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #4d6343;
+  color: var(--accent-ink);
   font: 10px var(--mono);
 }
 .tutor-controls input {
@@ -1256,7 +1333,11 @@ footer {
   accent-color: #738f39;
 }
 .highlight {
-  background: color-mix(in srgb, #d8e3b6 calc(100% * var(--highlight-progress, 1)), transparent);
+  background: color-mix(
+    in srgb,
+    var(--selection-paper) calc(100% * var(--highlight-progress, 1)),
+    transparent
+  );
 }
 
 .formula-studio-actions {
@@ -1301,8 +1382,8 @@ footer {
   font: 600 12px var(--sans);
 }
 .object-card input.active-component {
-  background: #e6efd5;
-  border-color: #728f4c;
+  background: var(--lime-wash);
+  border-color: var(--accent-border);
 }
 
 .lesson-actions {

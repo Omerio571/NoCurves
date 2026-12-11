@@ -80,27 +80,81 @@ export function matrixApplication(
     )
   }
   {
-    const basis: Fraction[][] = []
+    const basis: { direction: Fraction[]; label: string }[] = []
     const columns = x[0].map((_, j) => x.map((row) => row[j]))
-    start('Take the original columns in order.')
+    const tuple = (vector: Fraction[]) => '(' + vector.join(', ') + ')'
+    steps.push({
+      text: 'Read the input matrix as column vectors. Each arrow represents one column.',
+      cells: x,
+      stage: 'inputs',
+    })
     columns.forEach((column, index) => {
-      const orthogonal = basis.reduce((remaining, direction) => {
-        const factor = dot(column, direction).div(dot(direction, direction))
-        return remaining.map((value, i) => value.sub(factor.mul(direction[i])))
-      }, column)
-      const independent = orthogonal.some((entry) => entry.n)
+      const columnLabel = 'v' + (index + 1)
+      const label = 'q' + (index + 1)
+      const operandFocus = [{ operand: 0, column: index }]
+      let remaining = column
+      for (const { direction, label: basisLabel } of basis) {
+        const numerator = dot(remaining, direction)
+        const denominator = dot(direction, direction)
+        const factor = numerator.div(denominator)
+        const projection = direction.map((entry) => entry.mul(factor))
+        const residual = remaining.map((entry, i) => entry.sub(projection[i]))
+        const arrows = [
+          { label: columnLabel + ' remainder', end: remaining },
+          { label: basisLabel, end: direction },
+          { label: 'Projection onto ' + basisLabel, end: projection },
+        ]
+        steps.push({
+          text: 'Find how much of the current column points along ' + basisLabel + '.',
+          formula:
+            'Projection = (' +
+            numerator +
+            ' / ' +
+            denominator +
+            ') · ' +
+            tuple(direction) +
+            ' = ' +
+            tuple(projection),
+          cells: projection.map((entry) => [entry]),
+          arrows,
+          operandFocus,
+        })
+        steps.push({
+          text:
+            'Subtract the projection. The arrow from the projection tip to the current tip is perpendicular to ' +
+            basisLabel +
+            '.',
+          formula: tuple(remaining) + ' − ' + tuple(projection) + ' = ' + tuple(residual),
+          cells: residual.map((entry) => [entry]),
+          arrows: [
+            ...arrows,
+            { label: 'Perpendicular remainder', start: projection, end: remaining },
+          ],
+          operandFocus,
+        })
+        remaining = residual
+      }
+      const independent = remaining.some((entry) => entry.n)
       steps.push({
         text: independent
-          ? 'Remove the previous projections from column ' + (index + 1) + '.'
-          : 'Column ' + (index + 1) + ' is dependent and contributes no new direction.',
-        cells: orthogonal.map((value) => [value]),
+          ? basis.length
+            ? 'Move the remainder to the origin. It is perpendicular to every direction kept so far.'
+            : 'Keep the first nonzero column as the starting direction.'
+          : 'The remainder is zero. This column contributes no new direction.',
+        formula: (independent ? label : columnLabel + ' remainder') + ' = ' + tuple(remaining),
+        cells: remaining.map((entry) => [entry]),
+        arrows: [
+          ...basis.map(({ direction, label }) => ({ label, end: direction })),
+          { label, end: remaining },
+        ],
+        operandFocus,
       })
-      if (independent) basis.push(orthogonal)
+      if (independent) basis.push({ direction: remaining, label })
     })
     if (basis.length === 0)
       throw Error('Only the zero vector is spanned. The orthogonal basis is empty.')
     return finish(
-      { kind: 'matrix', cells: x.map((_, i) => basis.map((column) => column[i])) },
+      { kind: 'matrix', cells: x.map((_, i) => basis.map(({ direction }) => direction[i])) },
       'The remaining columns form an orthogonal basis.',
     )
   }

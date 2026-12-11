@@ -28,7 +28,7 @@ test('weighted inner-product steps lead to exact √30 in dependency order', () 
   assert.deepEqual(order('all'), ['r', 'w'])
   const weighted = equationSteps(r, result.calculations.get('r'), 'components')
   assert.equal(weighted[0].formula, 'r = uᵀ · A · u')
-  assert.match(weighted[1].formula, /A = \[2, 0; 0, 3\]/)
+  assert.equal(weighted[1].formula, 'r = (-3, 2)ᵀ · [2, 0; 0, 3] · (-3, 2)')
   const mapped = weighted.find((step) => step.formula === 'Wv = (-6, 6)')
   const weightingStart = weighted.find((step) => step.text.startsWith('Multiply the second vector'))
   const weightingScene = makeGraphScene(
@@ -59,6 +59,41 @@ test('weighted inner-product steps lead to exact √30 in dependency order', () 
   const root = result.values.get('w')
   assert.equal(root.exact.radicand.toString(), '30')
   assert.equal(decimalResult(root), '5.477')
+})
+
+test('Gram–Schmidt shows the exact projection, then draws the residual from tip to tip', () => {
+  const matrix = {
+    ...A,
+    cells: [
+      ['1', '1'],
+      ['1', '0'],
+    ],
+  }
+  const equation = { name: 'q', op: 'gramSchmidt', a: 'A', b: '' }
+  const result = evaluate([matrix], [equation])
+  const steps = equationSteps(equation, result.calculations.get('q'), 'components')
+  const projection = steps.find((step) => step.formula?.startsWith('Projection ='))
+  assert.deepEqual(
+    projection.cells.map(([value]) => String(value)),
+    ['1/2', '1/2'],
+  )
+  const subtraction = steps.find((step) => step.text.startsWith('Subtract the projection'))
+  assert.deepEqual(
+    subtraction.cells.map(([value]) => String(value)),
+    ['1/2', '-1/2'],
+  )
+  const scene = makeGraphScene([matrix], result.values, equation, subtraction, 'components', true)
+  const remainder = scene.motion.find(({ name }) => name === 'Perpendicular remainder')
+  assert.deepEqual(remainder.start, [0.5, 0.5])
+  assert.deepEqual(remainder.coords, [1, 0])
+  assert.ok(scene.motion.some(({ name, reference }) => name.startsWith('A ') && reference))
+  assert.deepEqual(
+    result.values.get('q').cells.map((row) => row.map(String)),
+    [
+      ['1', '1/2'],
+      ['1', '-1/2'],
+    ],
+  )
 })
 
 test('playback finds transitive dependencies through object cells without replaying unrelated equations', () => {

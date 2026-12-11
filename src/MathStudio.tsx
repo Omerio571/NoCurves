@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Graph } from './Graph.tsx'
 import { CalculationPanel } from './CalculationPanel.tsx'
 import { ObjectCard, EquationCard, ReadValue } from './WorkspacePanel.tsx'
@@ -48,7 +48,6 @@ export function MathStudio({
   givenIds,
   guidedDemo = false,
   instructional = false,
-  guideCamera = false,
   suspended = false,
 }: {
   workspace: Workspace
@@ -70,14 +69,78 @@ export function MathStudio({
   givenIds?: Set<string>
   guidedDemo?: boolean
   instructional?: boolean
-  guideCamera?: boolean
   suspended?: boolean
 }) {
+  const [graphFocused, setGraphFocused] = useState(false)
+  const visualization = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!graphFocused) return
+    const panel = visualization.current
+    let enteredFullscreen = false
+    function syncFullscreen() {
+      if (document.fullscreenElement === panel) enteredFullscreen = true
+      else if (enteredFullscreen) setGraphFocused(false)
+    }
+    function exitViewportFocus(event: KeyboardEvent) {
+      if (event.key === 'Escape' && document.fullscreenElement !== panel) setGraphFocused(false)
+    }
+    syncFullscreen()
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    document.addEventListener('keydown', exitViewportFocus)
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen)
+      document.removeEventListener('keydown', exitViewportFocus)
+    }
+  }, [graphFocused])
+
+  async function toggleGraphFocus() {
+    const panel = visualization.current
+    if (!panel) return
+    if (graphFocused) {
+      if (document.fullscreenElement === panel) await document.exitFullscreen()
+      setGraphFocused(false)
+      return
+    }
+    setGraphFocused(true)
+    try {
+      await panel.requestFullscreen?.()
+    } catch {
+      // The fixed panel still fills the browser viewport when fullscreen is unavailable.
+    }
+  }
+
   const method = workspace.construction ?? 'components'
-  const { seek, manual } = playback
+  const { seek, manual, index: stepIndex } = playback
+  useEffect(() => {
+    if (suspended || timeline.length < 2) return
+    function navigateStep(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        !(event.target instanceof HTMLElement || event.target instanceof SVGElement) ||
+        event.target.closest('input, textarea, select, [contenteditable], dialog, [role="dialog"]')
+      )
+        return
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      event.preventDefault()
+      const next = Math.max(
+        0,
+        Math.min(timeline.length - 1, stepIndex + (event.key === 'ArrowLeft' ? -1 : 1)),
+      )
+      if (next !== stepIndex) seek(next)
+    }
+    document.addEventListener('keydown', navigateStep)
+    return () => document.removeEventListener('keydown', navigateStep)
+  }, [seek, stepIndex, suspended, timeline.length])
   const frame = timeline[playback.index]
   const equation = guidedDemo ? frame?.equation : (frame?.equation ?? selectedEquation)
   const step = frame?.step
+  const stepIsScalar =
+    step?.stage === 'result' && result.values.get(equation?.name ?? '')?.kind === 'scalar'
   const frameMethod = frame?.construction ?? method
   const scene = useMemo(
     () =>
@@ -160,13 +223,10 @@ export function MathStudio({
     }))
   }
   return (
-    <div className="studio">
+    <div className={graphFocused ? 'studio studio-graph-focus' : 'studio'}>
       <section className="panel workspace">
         <div className="panel-header">
           <h2>Workspace</h2>
-          <span className="panel-icon" aria-hidden="true">
-            ≡
-          </span>
         </div>
         <fieldset className="workspace-body homework-work-fields">
           <fieldset disabled={Boolean(guidedDemo)} className="homework-work-fields">
@@ -327,12 +387,28 @@ export function MathStudio({
         </fieldset>
       </section>
 
-      <section className="panel visualization">
+      <section className="panel visualization" ref={visualization}>
         <div className="panel-header visualization-header">
-          <h2>Visualization</h2>
-          <span className="live">
-            <i /> LIVE GRAPH
-          </span>
+          <div className="visualization-title">
+            <button
+              type="button"
+              className="graph-focus-button"
+              aria-label={graphFocused ? 'Restore workspace layout' : 'Maximize graph'}
+              title={graphFocused ? 'Restore workspace layout' : 'Maximize graph'}
+              onClick={toggleGraphFocus}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d={
+                    graphFocused
+                      ? 'M2 5h3V2m9 3h-3V2M2 11h3v3m9-3h-3v3'
+                      : 'M2 6V2h4m4 0h4v4M2 10v4h4m4 0h4v-4'
+                  }
+                />
+              </svg>
+            </button>
+            <h2>Visualization</h2>
+          </div>
           <div className="visualization-header-tools">
             <div className="legend">
               {scene.plots
@@ -376,23 +452,40 @@ export function MathStudio({
           annotation={
             step ? (
               <div className="visual-step-explanation calculation-graph-note">
+                {graphFocused && (
+                  <h3 className="focused-step-heading">
+                    Step {playback.index + 1} of {timeline.length}
+                  </h3>
+                )}
                 <p>{step.text}</p>
                 {step.formula && <div className="formula">{step.formula}</div>}
-                {step.cells && (
+                {step.cells ? (
                   <ReadValue
                     cells={step.cells}
                     active={step.active}
                     exact={step.exact}
-                    scalar={
-                      step.stage === 'result' &&
-                      result.values.get(equation?.name ?? '')?.kind === 'scalar'
-                    }
+                    scalar={stepIsScalar}
                   />
+                ) : (
+                  graphFocused &&
+                  step.stage === 'inputs' &&
+                  step.operands &&
+                  step.operands.length > 0 && (
+                    <div className="focused-step-values">
+                      {step.operands.map((operand, index) => (
+                        <div className="focused-step-operand" key={index}>
+                          {equation && [equation.a, equation.b, equation.c][index]} =
+                          <ReadValue {...operand} scalar={operand.kind === 'scalar'} />
+                        </div>
+                      ))}
+                    </div>
+                  )
                 )}
               </div>
             ) : undefined
           }
-          guided={(guidedDemo || guideCamera) && playback.playing && !suspended}
+          framingStep={step ? `${equation?.name ?? ''}:${playback.index}` : undefined}
+          stepPlots={scene.fit}
           fitPlots={() =>
             timeline
               .flatMap(

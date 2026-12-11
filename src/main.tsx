@@ -60,6 +60,10 @@ function App() {
     createWorkspaceCategory,
     moveWorkspace,
   } = useWorkspace()
+  const darkTheme = data.theme === 'dark'
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkTheme ? 'dark' : 'light'
+  }, [darkTheme])
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [data.mode])
@@ -154,7 +158,6 @@ function App() {
   const formulaReturn = useRef<{ focus: Element | null; x: number; y: number }>(undefined)
   const [hint, setHint] = useState(false)
   const [homeworkHint, setHomeworkHint] = useState<string>()
-  const [sandboxTutor, setSandboxTutor] = useState(false)
   const method = workspace.construction ?? 'components'
   const result = useMemo(
     () => evaluate(workspace.objects, workspace.equations),
@@ -237,9 +240,7 @@ function App() {
         : 'This question has no authored solution. Return to your workspace to continue exploring.'
       : question
         ? (homeworkHint ?? question.prompt)
-        : data.mode === 'sandbox' && sandboxTutor
-          ? 'Start with an object or a formula from the toolbox. Choose an equation to step through its calculation.'
-          : undefined
+        : undefined
   const tutorVisible = tutorDialogue !== undefined || Boolean(formulaHelp)
   useEffect(() => {
     if (!tutorVisible || data.tutorMinimized !== undefined) return
@@ -383,7 +384,6 @@ function App() {
     > = {},
   ) {
     setHomeworkHint(undefined)
-    setSandboxTutor(false)
     setExampleIndex(0)
     setExampleEdit(undefined)
     if (question) {
@@ -542,20 +542,31 @@ function App() {
             </button>
           </nav>
           <div className="topbar-actions">
-            {data.mode === 'sandbox' && !sandboxTutor && (
-              <button
-                className="secondary"
-                onClick={() => {
-                  setSandboxTutor(true)
-                }}
-              >
-                Ask Professor Lambda
-              </button>
-            )}
             <span className={'save-status ' + (saved ? '' : 'save-error')}>
               <i />
               {saved ? 'Saved locally' : 'Local storage unavailable'}
             </span>
+            <button
+              type="button"
+              className="theme-toggle"
+              aria-label="Dark theme"
+              aria-pressed={darkTheme}
+              title={darkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+              onClick={() =>
+                setData((current) => ({ ...current, theme: darkTheme ? 'light' : 'dark' }))
+              }
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {darkTheme ? (
+                  <path d="M20.5 14.4A8.7 8.7 0 0 1 9.6 3.5a8.8 8.8 0 1 0 10.9 10.9Z" />
+                ) : (
+                  <>
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" />
+                  </>
+                )}
+              </svg>
+            </button>
           </div>
         </header>
         {page ? (
@@ -839,7 +850,6 @@ function App() {
               givenIds={question ? new Set(question.givens.map(({ id }) => id)) : undefined}
               guidedDemo={Boolean(guidedDemo)}
               instructional={inLesson || Boolean(guidedDemo) || playback.inspecting}
-              guideCamera={inLesson && stage === 1}
               suspended={formulaOverlay}
             />
           </main>

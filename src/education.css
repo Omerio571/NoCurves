@@ -203,7 +203,7 @@
 }
 
 .workspace-delete {
-  color: var(--mastery-red, #a12628);
+  color: var(--mastery-red, var(--mastery-ink));
 }
 
 .workspace-categories {
@@ -336,7 +336,7 @@
 }
 
 .module-import-errors {
-  color: var(--mastery-red, #a12628);
+  color: var(--mastery-red, var(--mastery-ink));
 }
 
 .module-builder {

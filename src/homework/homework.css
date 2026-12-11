@@ -61,18 +61,18 @@
 }
 
 .question-list li:is([data-difficulty='2'], [data-difficulty='3']) {
-  --level: #376272;
-  --level-paper: #e4f1ee;
+  --level: var(--info-ink);
+  --level-paper: var(--info-paper);
 }
 
 .question-list li[data-difficulty='4'] {
-  --level: #835b22;
-  --level-paper: #fff0d2;
+  --level: var(--warning-ink);
+  --level-paper: var(--warning-paper);
 }
 
 .question-list li[data-difficulty='5'] {
-  --level: #a12628;
-  --level-paper: #fff0ef;
+  --level: var(--mastery-ink);
+  --level-paper: var(--error-paper);
 }
 
 .question-level {
@@ -96,7 +96,7 @@
 }
 
 .question-list [data-complete='true'] .level-status {
-  color: #266a43;
+  color: var(--positive-ink);
   font-weight: 700;
 }
 
@@ -129,7 +129,7 @@
 
 .level-details:hover,
 .level-details[aria-expanded='true'] {
-  background: #ffffffa0;
+  background: var(--paper);
 }
 
 .homework-layout:has(.homework-question) {
@@ -264,7 +264,7 @@
 .homework-step-edit,
 .homework-equation-fields,
 .homework-choice-edit {
-  background: #fafaf4;
+  background: var(--paper-raised);
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 8px;
@@ -290,8 +290,8 @@
 }
 
 :root {
-  --completion-green: #266a43;
-  --mastery-red: #a12628;
+  --completion-green: var(--positive-ink);
+  --mastery-red: var(--mastery-ink);
   --mastery-glow: #de606b55;
 }
 .section-completion {
@@ -301,11 +301,11 @@
 }
 .section-completion.completed {
   color: var(--completion-green);
-  background: #e4f3e5;
+  background: var(--positive-paper);
 }
 .section-completion.mastered {
   color: var(--mastery-red);
-  background: #fff0ef;
+  background: var(--error-paper);
   box-shadow: 0 0 12px var(--mastery-glow);
 }
 @media (prefers-reduced-motion: no-preference) {

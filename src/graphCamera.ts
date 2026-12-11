@@ -133,12 +133,20 @@ export function needsFraming(
   camera: GraphSettings,
   dimension: number,
   viewportHeight = height,
+  annotation?: { left: number; bottom: number },
 ) {
   const padding = cameraSettings.guidedPadding
-  return fitPoints(objects).some((point) => {
-    const [x, y] = projectPoint(point, camera, dimension)
-    return x < padding || x > width - padding || y < padding || y > viewportHeight - padding
-  })
+  const points = fitPoints(objects).map((point) => projectPoint(point, camera, dimension))
+  return (
+    points.some(
+      ([x, y]) => x < padding || x > width - padding || y < padding || y > viewportHeight - padding,
+    ) ||
+    Boolean(
+      annotation &&
+      points.some(([x]) => x > annotation.left - padding) &&
+      points.some(([, y]) => y < annotation.bottom + padding),
+    )
+  )
 }
 
 export function fitCamera(
@@ -146,6 +154,7 @@ export function fitCamera(
   camera: GraphSettings,
   dimension: number,
   viewportHeight = height,
+  annotation?: { left: number; bottom: number },
 ): GraphSettings {
   const points = fitPoints(objects)
   if (!points.length) return { ...cameraSettings.defaultView, view: camera.view }
@@ -160,18 +169,41 @@ export function fitCamera(
     Math.max(...ys),
   ]
   const padding = cameraSettings.fitPadding
-  const zoom = clamp(
-    Math.min(
-      (width - 2 * padding) / Math.max(right - left, unit),
-      (viewportHeight - 2 * padding) / Math.max(bottom - top, unit),
-    ),
-    cameraSettings.minimumZoom,
-    cameraSettings.maximumZoom,
-  )
+  const target = ([x, y, rightEdge, bottomEdge]: [number, number, number, number]) => {
+    const availableWidth = rightEdge - x
+    const availableHeight = bottomEdge - y
+    const xPadding = Math.min(padding, availableWidth * 0.15)
+    const yPadding = Math.min(padding, availableHeight * 0.15)
+    return {
+      scale: Math.min(
+        (availableWidth - 2 * xPadding) / Math.max(right - left, unit),
+        (availableHeight - 2 * yPadding) / Math.max(bottom - top, unit),
+      ),
+      centerX: x + availableWidth / 2,
+      centerY: y + availableHeight / 2,
+    }
+  }
+  let frame = target([0, 0, width, viewportHeight])
+  if (annotation) {
+    const leftFrame = target([
+      0,
+      viewportHeight * 0.08,
+      annotation.left - cameraSettings.guidedPadding,
+      viewportHeight,
+    ])
+    const lowerFrame = target([
+      0,
+      annotation.bottom + cameraSettings.guidedPadding,
+      width * 0.9,
+      viewportHeight,
+    ])
+    frame = lowerFrame.scale >= leftFrame.scale * 0.9 ? lowerFrame : leftFrame
+  }
+  const zoom = clamp(frame.scale, cameraSettings.minimumZoom, cameraSettings.maximumZoom)
   return {
     ...camera,
     zoom,
-    panX: viewportCenter[0] - defaultOrigin[0] - ((left + right) / 2 - defaultOrigin[0]) * zoom,
-    panY: viewportHeight / 2 - defaultOrigin[1] - ((top + bottom) / 2 - defaultOrigin[1]) * zoom,
+    panX: frame.centerX - defaultOrigin[0] - ((left + right) / 2 - defaultOrigin[0]) * zoom,
+    panY: frame.centerY - defaultOrigin[1] - ((top + bottom) / 2 - defaultOrigin[1]) * zoom,
   }
 }

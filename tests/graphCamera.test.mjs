@@ -136,6 +136,19 @@ test('Fit All frames complete arrows and ignores infinite construction lines', (
   assert.ok(fitCamera(farPoints, defaults, 1).zoom > 1)
 })
 
+test('step framing responds to growing geometry and clears the explanation box', () => {
+  const annotation = { left: 470, bottom: 190 }
+  const firstStep = [{ coords: [2, 2] }]
+  const laterStep = [{ coords: [8, 7] }, { coords: [-4, -6] }]
+  assert.equal(needsFraming(firstStep, defaults, 2, 450, annotation), false)
+  assert.equal(needsFraming([{ coords: [6, 4] }], defaults, 2, 450), false)
+  assert.equal(needsFraming([{ coords: [6, 4] }], defaults, 2, 450, annotation), true)
+  assert.equal(needsFraming(laterStep, defaults, 2, 450, annotation), true)
+  const fitted = fitCamera(laterStep, defaults, 2, 450, annotation)
+  assert.ok(fitted.zoom < defaults.zoom)
+  assert.equal(needsFraming(laterStep, fitted, 2, 450, annotation), false)
+})
+
 test('adaptive grid uses readable 1-2-5 steps, clips axes and avoids runaway rendering', () => {
   assert.deepEqual(
     [42000, 21000, 8400, 4200, 42, 4.2, 0.42].map((scale) => gridInterval(scale)),

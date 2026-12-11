@@ -42,7 +42,8 @@ export function Graph({
   onMove,
   dragPrecision,
   fitPlots,
-  guided = false,
+  framingStep,
+  stepPlots,
   annotation,
   playbackControls,
   hideReferenceLabels = false,
@@ -61,7 +62,8 @@ export function Graph({
   onSettings: (settings: GraphSettings) => void
   onMove?: (id: string, changes: (number | undefined)[]) => void
   fitPlots?: () => Plot[]
-  guided?: boolean
+  framingStep?: string
+  stepPlots?: Plot[]
   dragPrecision?: { value: DragPrecision; set: (value: DragPrecision) => void }
   annotation?: ReactNode
   playbackControls?: ReactNode
@@ -70,6 +72,7 @@ export function Graph({
 }) {
   const prefix = useId()
   const svg = useRef<SVGSVGElement>(null)
+  const note = useRef<HTMLDivElement>(null)
   const drag = useRef<{
     pointerId: number
     kind: 'object' | 'pan' | 'rotate'
@@ -83,43 +86,68 @@ export function Graph({
   const navigation = useGraphNavigation(svg, settings, onSettings, drag, suspended)
   const { camera } = navigation
   const [viewportHeight, setViewportHeight] = useState(height)
+  const [noteBounds, setNoteBounds] = useState<{ left: number; bottom: number }>()
+  const hasAnnotation = Boolean(annotation)
   const viewportCenter: Point = [width / 2, viewportHeight / 2]
 
   useEffect(() => {
     const element = svg.current
     if (!element) return
-    const observer = new ResizeObserver(([{ contentRect }]) => {
-      if (contentRect.width > 0 && contentRect.height > 0) {
-        setViewportHeight((width * contentRect.height) / contentRect.width)
+    const noteElement = note.current
+    const observer = new ResizeObserver(() => {
+      const rect = element.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) {
+        const scale = width / rect.width
+        setViewportHeight(rect.height * scale)
+        if (noteElement) {
+          const box = noteElement.getBoundingClientRect()
+          setNoteBounds({
+            left: (box.left - rect.left) * scale,
+            bottom: (box.bottom - rect.top) * scale,
+          })
+        } else {
+          setNoteBounds(undefined)
+        }
       }
     })
     observer.observe(element)
+    if (noteElement) observer.observe(noteElement)
     return () => observer.disconnect()
-  }, [])
+  }, [hasAnnotation])
   const { view, zoom } = camera
   const dimension = view || automatic
   const center = screenOrigin(camera)
   const [gesture, setGesture] = useState<'object' | 'pan' | 'rotate'>()
   const scene = useGraphMotion(plots, { immediate: gesture === 'object', paused, speed })
-  const framed = useRef(false)
+  const framed = useRef<string | undefined>(undefined)
   const point = (coords: number[]) => projectPoint(coords, camera, dimension)
 
   useEffect(() => {
-    if (
-      !guided ||
-      paused ||
-      framed.current ||
-      navigation.manual.current ||
-      drag.current ||
-      !needsFraming(plots, navigation.current(), dimension, viewportHeight)
-    )
+    if (framingStep === undefined) {
+      framed.current = undefined
       return
-    framed.current = true
-    navigation.animateTo(
-      fitCamera(fitPlots?.() ?? plots, navigation.current(), dimension, viewportHeight),
-      false,
-    )
-  }, [guided, paused, plots, dimension, fitPlots, navigation, viewportHeight])
+    }
+    if (suspended || drag.current || (hasAnnotation && !noteBounds)) return
+    const bounds = hasAnnotation ? noteBounds : undefined
+    const key = [framingStep, dimension, viewportHeight, bounds?.left, bounds?.bottom].join(':')
+    if (framed.current === key) return
+    framed.current = key
+    const current = navigation.current()
+    const objects = stepPlots ?? plots
+    if (needsFraming(objects, current, dimension, viewportHeight, bounds)) {
+      navigation.animateTo(fitCamera(objects, current, dimension, viewportHeight, bounds), false)
+    }
+  }, [
+    framingStep,
+    stepPlots,
+    plots,
+    dimension,
+    navigation,
+    viewportHeight,
+    hasAnnotation,
+    noteBounds,
+    suspended,
+  ])
 
   function begin(event: PointerEvent<SVGElement>, plot?: Plot) {
     const kind = graphGesture(event.button, dimension, event.shiftKey, Boolean(plot?.id && onMove))
@@ -184,7 +212,13 @@ export function Graph({
 
   function fitAll() {
     navigation.animateTo(
-      fitCamera(fitPlots?.() ?? plots, navigation.current(), dimension, viewportHeight),
+      fitCamera(
+        fitPlots?.() ?? plots,
+        navigation.current(),
+        dimension,
+        viewportHeight,
+        hasAnnotation ? noteBounds : undefined,
+      ),
       true,
     )
   }
@@ -335,7 +369,8 @@ export function Graph({
                   ]
                     .map((p) => point(applyBasis(p)).join(','))
                     .join(' ')}
-                  fill={graphStyle.resultColor + '22'}
+                  fill={graphStyle.resultColor}
+                  fillOpacity={0.13}
                   stroke={graphStyle.resultColor}
                   strokeWidth="1.5"
                 />
@@ -432,7 +467,11 @@ export function Graph({
               ),
           )}
         </svg>
-        {annotation && <div className="graph-annotation">{annotation}</div>}
+        {annotation && (
+          <div className="graph-annotation" ref={note}>
+            {annotation}
+          </div>
+        )}
         <div className="graph-help">
           {dimension === 3
             ? onMove

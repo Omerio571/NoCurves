@@ -86,6 +86,8 @@ function operationNotation(equation: Equation, names: string[]) {
   if (op === 'determinant') return 'det(' + a + ')'
   if (op === 'transpose') return '(' + a + ')ᵀ'
   if (op === 'inverse') return '(' + a + ')⁻¹'
+  if (op === 'ref' || op === 'rref') return op.toUpperCase() + '(' + a + ')'
+  if (op === 'gramSchmidt') return 'Gram–Schmidt(' + a + ')'
   if (op === 'project') return 'proj(' + a + ' onto ' + b + ')'
   const operation = operations.find((item) => item.id === op)!
   if (
@@ -120,7 +122,12 @@ export function equationSteps(
   const template = formulas.find((item) => item.id === equation.formulaId)
   const formula: Step = {
     stage: 'inputs',
-    text: 'Start with the original formula.',
+    text:
+      equation.op === 'ref' || equation.op === 'rref'
+        ? 'Use row operations to put the matrix into echelon form.'
+        : equation.op === 'gramSchmidt'
+          ? 'Turn the columns into perpendicular directions without changing their span.'
+          : 'Start with the original formula.',
     formula:
       equation.name +
       ' = ' +
@@ -132,10 +139,8 @@ export function equationSteps(
     ? [
         {
           stage: 'inputs',
-          text: 'Substitute the current operand values.',
-          formula: names
-            .map((name, index) => name + ' = ' + valueNotation(operands[index]))
-            .join(' · '),
+          text: 'Replace each input with its current value.',
+          formula: equation.name + ' = ' + operationNotation(equation, operands.map(valueNotation)),
           operands,
         },
       ]

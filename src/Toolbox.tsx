@@ -19,27 +19,16 @@ export function Toolbox({
   addEquation: (operation: Operation) => void
 }) {
   const [tab, setTab] = useState<(typeof tabs)[number]>('Operations')
-  const [topic, setTopic] = useState('All topics')
-  const topicId = useId()
+  const groupName = useId()
   return (
     <section className="panel toolbox">
       <div className="panel-header">
         <h2>Toolbox</h2>
-        <span className="panel-icon" aria-hidden="true">
-          ⊞
-        </span>
       </div>
       <div className="toolbox-body">
         <div className="toolbox-tabs" aria-label="Toolbox categories">
           {tabs.map((item) => (
-            <button
-              key={item}
-              aria-pressed={tab === item}
-              onClick={() => {
-                setTab(item)
-                setTopic('All topics')
-              }}
-            >
+            <button key={item} aria-pressed={tab === item} onClick={() => setTab(item)}>
               {item}
             </button>
           ))}
@@ -52,57 +41,41 @@ export function Toolbox({
                   {presetSymbols[index]}
                 </span>
                 <span>{objectPresets[id].label}</span>
-                <span className="tool-arrow" aria-hidden="true">
-                  ↗
-                </span>
               </button>
             ))}
           </div>
         ) : (
           <>
-            <label className="sr-only" htmlFor={topicId}>
-              Toolbox topic
-            </label>
-            <select
-              id={topicId}
-              className="topic"
-              value={topic}
-              onChange={(event) => setTopic(event.target.value)}
-            >
-              {['All topics', ...topics].map((group) => (
-                <option key={group}>{group}</option>
-              ))}
-            </select>
-            {topics
-              .filter((group) => topic === 'All topics' || topic === group)
-              .map((group) => (
-                <div className="tool-group" key={group}>
-                  <h3>{group}</h3>
-                  {operations
-                    .filter((entry) => entry.group === group)
-                    .map((entry) => (
-                      <div className="tool-with-help" key={entry.id}>
-                        <button className="tool" onClick={() => addEquation(entry.id)}>
-                          <span className="tool-symbol" aria-hidden="true">
-                            {entry.symbol}
-                          </span>
-                          <span>{entry.label}</span>
-                          <span className="tool-arrow" aria-hidden="true">
-                            ↗
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="formula-help"
-                          aria-label={'Explain ' + entry.label}
-                          onClick={() => explain('operation:' + entry.id)}
-                        >
-                          ?
-                        </button>
-                      </div>
-                    ))}
-                </div>
-              ))}
+            {topics.map((group) => (
+              <details
+                className="tool-group"
+                name={groupName}
+                key={group}
+                open={group === 'Arithmetic'}
+              >
+                <summary>{group}</summary>
+                {operations
+                  .filter((entry) => entry.group === group)
+                  .map((entry) => (
+                    <div className="tool-with-help" key={entry.id}>
+                      <button className="tool" onClick={() => addEquation(entry.id)}>
+                        <span className="tool-symbol" aria-hidden="true">
+                          {entry.symbol}
+                        </span>
+                        <span>{entry.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="formula-help"
+                        aria-label={'Explain ' + entry.label}
+                        onClick={() => explain('operation:' + entry.id)}
+                      >
+                        ?
+                      </button>
+                    </div>
+                  ))}
+              </details>
+            ))}
           </>
         )}
       </div>
