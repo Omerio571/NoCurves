@@ -6,9 +6,42 @@ import { scalarApproximation, scalarNotation } from './scalarExpressions.ts'
 import { constructionSteps } from './vectorConstruction.ts'
 import type { ConstructionMethod } from './vectorConstruction.ts'
 
-export type CalculationScope = 'equation' | 'dependencies' | 'all'
-export type CalculationFrame = { equation: Equation; step: Step }
+type CalculationScope = 'equation' | 'dependencies' | 'all'
 export type Calculation = { steps: Step[]; value: Value }
+
+export function prepareCalculation(
+  equations: Equation[],
+  evaluation: { calculations: Map<string, Calculation>; dependencies: Map<string, Set<string>> },
+  selected: string,
+  method: ConstructionMethod,
+  scope: CalculationScope,
+) {
+  const selectedEquation = equations.find((item) => item.name === selected) ?? equations.at(-1)
+  const stepsByEquation = new Map(
+    equations.map((item) => {
+      const calculation = evaluation.calculations.get(item.name)
+      return [item.name, calculation ? equationSteps(item, calculation, method) : []]
+    }),
+  )
+  const related = equationSequence(
+    equations,
+    evaluation.dependencies,
+    selectedEquation,
+    'dependencies',
+  )
+  const sequence =
+    scope === 'dependencies'
+      ? related
+      : equationSequence(equations, evaluation.dependencies, selectedEquation, scope)
+  const timeline = sequence.flatMap((equation) =>
+    (stepsByEquation.get(equation.name) ?? []).map((step, localIndex) => ({
+      equation,
+      step,
+      localIndex,
+    })),
+  )
+  return { selectedEquation, stepsByEquation, related, timeline }
+}
 
 export function equationSequence(
   equations: Equation[],

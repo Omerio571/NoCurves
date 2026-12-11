@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluate, calculate, parseCell } from '../src/math.ts'
+import { evaluate, calculate, operations, parseCell } from '../src/math.ts'
 import { makeGraphScene } from '../src/graphScene.ts'
 import { constructionMethods, constructionSteps } from '../src/vectorConstruction.ts'
 import { difficulties, officialDistribution } from '../src/homework/difficulty.ts'
@@ -214,14 +214,28 @@ test('official distribution and mastery track the optional challenge separately'
   )
 })
 
-test('every formula explanation calculates in an isolated example', () => {
-  for (const formula of formulas) {
-    const { example, note } = formulaExample(formula.id)
+test('every formula and operation explanation calculates in an isolated example', () => {
+  for (const id of [
+    ...formulas.map(({ id }) => id),
+    ...operations.map(({ id }) => 'operation:' + id),
+  ]) {
+    const { workspace, note } = formulaExample(id)
     assert.ok(note.reason && note.symbols)
-    const result = evaluate(example.givens, example.equations)
-    assert.equal(result.errors.size, 0, formula.id + ' ' + [...result.errors.values()])
-    assert.ok(result.values.has('r'), formula.id)
+    const result = evaluate(workspace.objects, workspace.equations)
+    assert.equal(result.errors.size, 0, id + ' ' + [...result.errors.values()])
+    assert.ok(result.values.has('r'), id)
+    const step = result.calculations.get('r').steps.at(-1)
+    assert.equal(step.stage, 'result', id)
   }
+})
+
+test('editing a worked example never mutates a fresh explanation', () => {
+  const edited = formulaExample('addition').workspace
+  edited.objects[0].cells[0][0] = '99'
+  edited.equations[0].name = 'edited'
+  const fresh = formulaExample('addition').workspace
+  assert.equal(fresh.objects[0].cells[0][0], '3')
+  assert.equal(fresh.equations[0].name, 'r')
 })
 
 test('an example question accepts distinct nonzero perpendicular vectors', () => {

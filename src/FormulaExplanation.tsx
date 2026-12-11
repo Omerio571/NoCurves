@@ -1,72 +1,163 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ComponentProps } from 'react'
 import { formulaExample } from './formulaExplanations.ts'
 import { evaluate } from './evaluation.ts'
-import { SolutionDemo } from './homework/SolutionDemo.tsx'
-import type { TutorSettings } from './homework/SolutionDemo.tsx'
-import { ReadValue } from './WorkspacePanel.tsx'
+import { FloatingTutor } from './FloatingTutor.tsx'
+import { MathStudio } from './MathStudio.tsx'
+import { prepareCalculation } from './calculationSteps.ts'
+import { dialogueStepDuration } from './config/animation.ts'
+import { usePlayback } from './usePlayback.ts'
+import type { DragPrecision } from './config/dragPrecision.ts'
+import type { TutorPosition, TutorSize } from './tutorPosition.ts'
+
+type TutorControls = Pick<
+  ComponentProps<typeof FloatingTutor>,
+  'muted' | 'volume' | 'onMute' | 'onVolume'
+>
 
 export function FormulaExplanation({
   id,
-  tutor,
   close,
+  openFormula,
+  tutor,
+  dragPrecision,
 }: {
   id: string
-  tutor: TutorSettings
   close: () => void
+  openFormula: (id: string) => void
+  tutor: TutorControls
+  dragPrecision: DragPrecision
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [watch, setWatch] = useState(false)
   const entry = formulaExample(id)
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
-  if (!entry) return null
-  const { formula, note, example } = entry
-  const result = evaluate(example.givens, example.equations).values.get('r')
-  return (
-    <dialog
-      ref={dialog}
-      className="formula-explanation panel"
-      onCancel={close}
-      aria-labelledby="formula-explanation-title"
-    >
-      <div className="panel-header">
-        <h2 id="formula-explanation-title">{formula.title}</h2>
+  if (!entry)
+    return (
+      <main className="studio-page">
         <button className="secondary" onClick={close}>
-          Close explanation
+          Return to My Work
+        </button>
+        <p>There is no worked example for this operation.</p>
+      </main>
+    )
+  return (
+    <FormulaStudio
+      entry={entry}
+      close={close}
+      openFormula={openFormula}
+      tutor={tutor}
+      initialPrecision={dragPrecision}
+    />
+  )
+}
+
+function FormulaStudio({
+  entry,
+  close,
+  openFormula,
+  tutor,
+  initialPrecision,
+}: {
+  entry: NonNullable<ReturnType<typeof formulaExample>>
+  close: () => void
+  openFormula: (id: string) => void
+  tutor: TutorControls
+  initialPrecision: DragPrecision
+}) {
+  const [workspace, updateWorkspace] = useState(entry.workspace)
+  const [selected, setSelected] = useState('r')
+  const [replayAll, setReplayAll] = useState(false)
+  const [includeDependencies, setIncludeDependencies] = useState(false)
+  const [dragPrecision, setDragPrecision] = useState(initialPrecision)
+  const [minimized, setMinimized] = useState(false)
+  const [tutorPosition, setTutorPosition] = useState<TutorPosition>()
+  const [tutorSize, setTutorSize] = useState<TutorSize>()
+  const title = useRef<HTMLHeadingElement>(null)
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    title.current?.focus({ preventScroll: true })
+  }, [])
+
+  const result = useMemo(
+    () => evaluate(workspace.objects, workspace.equations),
+    [workspace.objects, workspace.equations],
+  )
+  const calculation = useMemo(
+    () =>
+      prepareCalculation(
+        workspace.equations,
+        result,
+        selected,
+        workspace.construction ?? 'components',
+        replayAll ? 'all' : includeDependencies ? 'dependencies' : 'equation',
+      ),
+    [workspace.equations, result, selected, workspace.construction, replayAll, includeDependencies],
+  )
+  const playback = usePlayback(calculation.timeline.length, 0, (index) =>
+    dialogueStepDuration(calculation.timeline[index]?.step.text),
+  )
+  const step = calculation.timeline[playback.index]?.step
+
+  return (
+    <main
+      className="studio-page formula-studio"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') close()
+      }}
+    >
+      <div className="formula-studio-actions">
+        <button className="secondary" onClick={close}>
+          Return to My Work
+        </button>
+        <button
+          className="secondary"
+          onClick={() => {
+            updateWorkspace(entry.workspace)
+            setSelected('r')
+            setReplayAll(false)
+            setIncludeDependencies(false)
+            playback.reset()
+            playback.seek(0)
+          }}
+        >
+          Reset worked example
         </button>
       </div>
-      <div className="homework-question-body">
-        <p className="formula">{formula.notation}</p>
-        <p>{formula.description}</p>
-        <p>{note.symbols}</p>
-        <p>{note.reason}</p>
-        <div className="demo-givens" aria-label="Worked example">
-          {example.givens.map((given) => (
-            <div className="demo-given" key={given.id}>
-              {given.name} = {given.cells.map((row) => '[' + row.join(', ') + ']').join(' ')}
-            </div>
-          ))}
-          {result && (
-            <div className="demo-given">
-              Result{' '}
-              <ReadValue
-                cells={result.cells}
-                exact={result.exact}
-                scalar={result.kind === 'scalar'}
-              />
-            </div>
-          )}
-        </div>
-        {!watch && (
-          <p>
-            <button className="primary" onClick={() => setWatch(true)}>
-              Watch demonstration
-            </button>
-          </p>
-        )}
-        {watch && <SolutionDemo question={example} tutor={tutor} />}
-      </div>
-    </dialog>
+      <h1 ref={title} tabIndex={-1}>
+        {entry.title}
+      </h1>
+      <p className="formula">{entry.notation}</p>
+      <p>{entry.description}</p>
+      <p>{entry.note.symbols}</p>
+      <MathStudio
+        workspace={workspace}
+        updateWorkspace={updateWorkspace}
+        result={result}
+        {...calculation}
+        playback={playback}
+        setSelected={setSelected}
+        replayAll={replayAll}
+        setReplayAll={setReplayAll}
+        includeDependencies={includeDependencies}
+        setIncludeDependencies={setIncludeDependencies}
+        openFormula={openFormula}
+        dragPrecision={dragPrecision}
+        setDragPrecision={setDragPrecision}
+        instructional
+      />
+      <FloatingTutor
+        {...tutor}
+        dialogue={playback.index === 0 ? entry.note.reason : (step?.text ?? entry.note.reason)}
+        playbackPaused={playback.paused}
+        speed={playback.speed}
+        savedPosition={tutorPosition}
+        savedSize={tutorSize}
+        savePosition={setTutorPosition}
+        saveSize={(position, size) => {
+          setTutorPosition(position)
+          setTutorSize(size)
+        }}
+        minimized={minimized}
+        setMinimized={setMinimized}
+      />
+    </main>
   )
 }

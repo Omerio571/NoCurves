@@ -55,6 +55,7 @@ export function CalculationPanel({
   replayAll,
   toggleReplayAll,
   demonstration = false,
+  showStepDetail = true,
 }: {
   equationName?: string
   playback: Playback
@@ -65,9 +66,10 @@ export function CalculationPanel({
   canIncludeDependencies?: boolean
   includeDependencies?: boolean
   toggleDependencies?: () => void
-  replayAll: boolean
-  toggleReplayAll: () => void
+  replayAll?: boolean
+  toggleReplayAll?: () => void
   demonstration?: boolean
+  showStepDetail?: boolean
 }) {
   const { index, manual, playing, seek, speed, setSpeed, toggleManual, togglePlay } = playback
   return (
@@ -100,7 +102,7 @@ export function CalculationPanel({
           )}
         </div>
       </div>
-      <StepDetail step={step} scalar={scalar} playback={playback} />
+      {showStepDetail && <StepDetail step={step} scalar={scalar} playback={playback} />}
       <input
         className="timeline"
         aria-label="Calculation timeline"

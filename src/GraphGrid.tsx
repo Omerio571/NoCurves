@@ -15,19 +15,41 @@ export function GraphGrid({
   dimension,
   reference,
   transformedPoint,
+  compareGrids = false,
 }: {
   point: (coords: number[]) => Point
   dimension: number
   reference: boolean
   transformedPoint?: (coords: number[]) => Point
+  compareGrids?: boolean
 }) {
   const origin = point([])
+  const originalBounds = compareGrids
+    ? visiblePlane(origin, point([1, 0]), point([0, 1]))
+    : undefined
+  const originalInterval =
+    originalBounds &&
+    gridInterval(
+      originalBounds.pixelsPerUnit,
+      Math.max(
+        originalBounds.x[1] - originalBounds.x[0],
+        originalBounds.y[1] - originalBounds.y[0],
+      ),
+    )
   function plane(project: (coords: number[]) => Point, transformed = false) {
     const bounds = visiblePlane(project([]), project([1, 0]), project([0, 1]))
     if (!bounds) return null
     const { x, y, pixelsPerUnit } = bounds
-    const interval = gridInterval(pixelsPerUnit, Math.max(x[1] - x[0], y[1] - y[0]))
-    const color = transformed ? graphStyle.areaStroke : graphStyle.grid
+    const interval =
+      originalInterval ?? gridInterval(pixelsPerUnit, Math.max(x[1] - x[0], y[1] - y[0]))
+    const dashed = compareGrids && reference && !transformed
+    const color = compareGrids
+      ? dashed
+        ? graphStyle.comparisonReferenceGrid
+        : graphStyle.comparisonGrid
+      : transformed
+        ? graphStyle.areaStroke
+        : graphStyle.grid
     function line(key: string, start: number[], end: number[]) {
       const [x1, y1] = project(start),
         [x2, y2] = project(end)
@@ -39,7 +61,8 @@ export function GraphGrid({
           y1={y1}
           y2={y2}
           stroke={color}
-          strokeWidth={transformed ? 0.7 : 1}
+          strokeWidth={compareGrids ? (dashed ? 1 : 1.3) : transformed ? 0.7 : 1}
+          strokeDasharray={dashed ? graphStyle.comparisonReferenceDash : undefined}
         />
       )
     }
@@ -53,11 +76,28 @@ export function GraphGrid({
   return (
     <>
       {dimension > 1 && (
-        <g opacity={reference ? graphStyle.referenceOpacity : graphStyle.activeOpacity}>
+        <g
+          opacity={
+            reference
+              ? compareGrids
+                ? graphStyle.comparisonReferenceOpacity
+                : graphStyle.referenceOpacity
+              : compareGrids
+                ? graphStyle.comparisonActiveOpacity
+                : graphStyle.activeOpacity
+          }
+        >
           {plane(point)}
         </g>
       )}
-      {transformedPoint && dimension > 1 && plane(transformedPoint, true)}
+      {transformedPoint && dimension > 1 && (
+        <g
+          data-transformed-grid
+          opacity={compareGrids ? graphStyle.comparisonActiveOpacity : graphStyle.activeOpacity}
+        >
+          {plane(transformedPoint, true)}
+        </g>
+      )}
       {axes.slice(0, dimension).map((axis, i) => {
         const tip = point(axis)
         const range = visibleAxis(origin, tip)

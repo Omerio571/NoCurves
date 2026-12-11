@@ -270,13 +270,12 @@ export function EquationCard({
   const operation = operations.find((item) => item.id === equation.op)!
   const choices = equationOperationChoices(equation, values, objectNames)
   const formula = formulas.find((item) => item.id === equation.formulaId)
-  const helpFormula = formula ?? formulas.find((item) => item.op === equation.op)
-  const help = helpFormula && explain && (
+  const help = explain && (
     <button
       type="button"
       className="formula-help"
-      aria-label={'Explain ' + helpFormula.title}
-      onClick={() => explain(helpFormula.id)}
+      aria-label={'Explain ' + operation.label}
+      onClick={() => explain('operation:' + operation.id)}
     >
       ?
     </button>

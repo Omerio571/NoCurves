@@ -2,6 +2,11 @@ export const graphStyle = {
   referenceOpacity: 0.45,
   activeOpacity: 1,
   ghostLabelOpacity: 0.42,
+  comparisonReferenceOpacity: 0.38,
+  comparisonActiveOpacity: 0.7,
+  comparisonGrid: '#89ada2',
+  comparisonReferenceGrid: '#7e8b9b',
+  comparisonReferenceDash: '2 4',
   width: 760,
   height: 450,
   origin: [0.43, 0.59],
@@ -20,6 +25,7 @@ export const graphStyle = {
   markerTip: 8,
   arrowhead: 'M0 0 L9 4 L0 8 Z',
   labelOffset: 11,
+  checkpointRadius: 5,
   handleRadius: 13,
 }
 export const cameraSettings = {

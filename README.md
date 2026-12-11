@@ -58,7 +58,7 @@ Use **Expression** in the toolbox to enter a whole expression such as `(2 + 3) �
 
 For addition and subtraction, switch between **Component by component**, **Tip to tail**, and **Parallelogram**. Each method runs its own sequence. The component view decomposes the inputs, shows the arithmetic along each axis, and assembles the resultant. Use **Weighted inner product** with a symmetric positive-definite weight matrix to inspect the transformation and dot product.
 
-Use **?** beside a formula for an explanation, worked example, and optional Professor Lambda walkthrough. The walkthrough leaves the active workspace intact. Professor Lambda sits above the workspace in lessons and above the graph in solution and formula demonstrations.
+Use **?** beside an operation or formula to open its full-page explanation. Change the example values, expand the equation’s steps, or use playback with Professor Lambda. **Return to My Work** brings you back to the original workspace, graph view, and calculation step.
 
 Calculations preserve exact fractions and supported radical factors. Symbolic scalar results can carry a labeled decimal estimate. Object dimensions are capped at three and powers support whole-number exponents from −100 to 100. General symbolic vector and matrix arithmetic is limited to supported common radical factors. Characteristic and spectral tools cover 2 × 2 matrices. The eigensystem tools require real rational eigenvalues, and the least-squares template requires independent columns.
 

@@ -7,7 +7,7 @@ export function renameReference(source: string, previous: string, next: string) 
   return source.replace(new RegExp('\\b' + previous + boundary, 'g'), next)
 }
 const numeric = /^(?:\d+(?:\.\d*)?|\.\d+)$/
-export type Operator = '+' | '-' | '*' | '/' | '^'
+type Operator = '+' | '-' | '*' | '/' | '^'
 
 type ExpressionActions<T> = {
   number: (raw: string) => T

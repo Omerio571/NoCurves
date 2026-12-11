@@ -280,37 +280,6 @@
   border: 1px solid var(--rule);
   margin: 0;
 }
-.solution-demo {
-  display: grid;
-  gap: 8px;
-}
-.solution-demo .tutor-panel {
-  margin-top: 0;
-}
-.solution-demo .calculation {
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-}
-.solution-demo .step-detail p:empty {
-  display: none;
-}
-.demo-givens {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.demo-given {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  padding: 5px 8px;
-}
-.demo-given.selected {
-  background: #eef1df;
-  border-color: #a8b67f;
-}
 @media (max-width: 725px) {
   .homework-layout {
     grid-template-columns: 1fr;

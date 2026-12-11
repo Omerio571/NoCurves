@@ -15,6 +15,7 @@ export function usePlayback(
   initialCursor: number | null = null,
   duration?: (index: number) => number,
   initial?: PlaybackBookmark,
+  suspended = false,
 ) {
   const [cursor, setCursor] = useState<number | null>(initial?.cursor ?? initialCursor)
   const [playing, setPlaying] = useState(false)
@@ -29,7 +30,7 @@ export function usePlayback(
     if (length === 0) setPlaying(false)
   }, [length])
 
-  useAnimationClock(playing && length > 0, speed, (delta) => {
+  useAnimationClock(playing && length > 0 && !suspended, speed, (delta) => {
     elapsed.current += delta
     if (elapsed.current < (duration?.(index) ?? animation.stepInterval)) return true
     elapsed.current = 0

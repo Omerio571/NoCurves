@@ -12,11 +12,11 @@ export const answerFormats = [
   'Eigenvector',
   'Basis',
 ] as const
-export type QuestionType = (typeof questionTypes)[number]
+type QuestionType = (typeof questionTypes)[number]
 export type Difficulty = (typeof difficulties)[number]
 export type AnswerFormat = (typeof answerFormats)[number]
 export type AnswerGrid = string[][]
-export type ExpectedAnswer = { cells: AnswerGrid; approximate?: boolean }
+type ExpectedAnswer = { cells: AnswerGrid; approximate?: boolean }
 export type Choice = { text: string; explanation: string }
 export type Cue = {
   text: string

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent, PointerEvent } from 'react'
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { cameraSettings, graphStyle } from './config/graph.ts'
 import { useGraphMotion } from './graphMotion.ts'
 import type { Plot } from './graphMotion.ts'
@@ -22,6 +22,7 @@ import {
 import type { GraphSettings, Point } from './graphCamera.ts'
 import { graphLocation, useGraphNavigation } from './useGraphNavigation.ts'
 import { GraphGrid } from './GraphGrid.tsx'
+import { layoutGraphPlots } from './graphPlotLayout.ts'
 
 export type { GraphSettings } from './graphCamera.ts'
 const defaultGraph = cameraSettings.defaultView
@@ -34,6 +35,7 @@ export function Graph({
   area,
   areaReference = false,
   showReferences = false,
+  compareGrids = false,
   paused,
   speed,
   settings = defaultGraph,
@@ -42,6 +44,9 @@ export function Graph({
   dragPrecision,
   fitPlots,
   guided = false,
+  annotation,
+  hideReferenceLabels = false,
+  suspended = false,
 }: {
   plots: Plot[]
   automatic: number
@@ -49,6 +54,7 @@ export function Graph({
   area: boolean
   areaReference?: boolean
   showReferences?: boolean
+  compareGrids?: boolean
   paused: boolean
   speed: number
   settings?: GraphSettings
@@ -57,6 +63,9 @@ export function Graph({
   fitPlots?: () => Plot[]
   guided?: boolean
   dragPrecision?: { value: DragPrecision; set: (value: DragPrecision) => void }
+  annotation?: ReactNode
+  hideReferenceLabels?: boolean
+  suspended?: boolean
 }) {
   const prefix = useId()
   const svg = useRef<SVGSVGElement>(null)
@@ -70,7 +79,7 @@ export function Graph({
     last: number[]
     moving: boolean
   } | null>(null)
-  const navigation = useGraphNavigation(svg, settings, onSettings, drag)
+  const navigation = useGraphNavigation(svg, settings, onSettings, drag, suspended)
   const { camera } = navigation
   const { view, zoom } = camera
   const dimension = view || automatic
@@ -176,7 +185,15 @@ export function Graph({
       zoomBy(key === '+' || key === '=' ? cameraSettings.zoomFactor : 1 / cameraSettings.zoomFactor)
   }
   const shown = scene.filter((plot) => plot.role !== 'grid' && plot.coords.every(Number.isFinite))
-  const colors = [...new Set(shown.map((plot) => plot.color))]
+  const laidOut = layoutGraphPlots(shown, point, hideReferenceLabels)
+  const markers = [
+    ...new Map(
+      laidOut.map(({ color, width }) => [
+        color + width,
+        { color, size: graphStyle.markerSize * (width / graphStyle.vectorWidth) },
+      ]),
+    ).entries(),
+  ]
   const basis = scene.filter((plot) => plot.role === 'grid').map((plot) => plot.coords)
   function applyBasis(coords: number[]) {
     if (!basis.length) return coords
@@ -185,7 +202,7 @@ export function Graph({
     )
   }
   return (
-    <div className="graph">
+    <div className={annotation ? 'graph graph-with-annotation' : 'graph'}>
       <div className="view-controls" aria-label="Graph dimensions">
         {[
           [0, 'Auto'],
@@ -240,12 +257,13 @@ export function Graph({
         onPointerCancel={endDrag}
       >
         <defs>
-          {colors.map((color, i) => (
+          {markers.map(([key, { color, size }], i) => (
             <marker
-              key={color}
+              key={key}
               id={prefix + i}
-              markerWidth={graphStyle.markerSize}
-              markerHeight={graphStyle.markerSize}
+              markerWidth={size}
+              markerHeight={size}
+              viewBox="0 0 10 10"
               refX={graphStyle.markerTip}
               refY="4"
               orient="auto"
@@ -259,6 +277,7 @@ export function Graph({
           point={point}
           dimension={dimension}
           reference={gridTransform && showReferences}
+          compareGrids={compareGrids}
           transformedPoint={
             gridTransform && basis.length > 1 ? (coords) => point(applyBasis(coords)) : undefined
           }
@@ -296,79 +315,95 @@ export function Graph({
             )}
           </g>
         )}
-        {[
-          ...shown.filter((plot) => plot.reference).reverse(),
-          ...shown.filter((plot) => !plot.reference).reverse(),
-        ].map((plot) => {
-          const [endX, endY] = point(plot.coords)
-          const scalar = plot.scalar
-          const outline = plot.role === 'outline'
-          const guide = plot.role === 'guide' || outline
-          const [baseX, baseY] = plot.start ? point(plot.start) : center
-          const horizontal = Math.abs(endX - baseX) >= Math.abs(endY - baseY)
-          const offsetX = plot.showOffset && !horizontal ? graphStyle.componentTotalOffset : 0
-          const offsetY = plot.showOffset && horizontal ? -graphStyle.componentTotalOffset : 0
-          const [x, y] = [endX + offsetX, endY + offsetY]
-          const [startX, startY] = [baseX + offsetX, baseY + offsetY]
-          const visibleArrow = Math.hypot(x - startX, y - startY) > 1
-          return (
-            <g
-              key={plot.name}
-              data-reference={plot.reference || undefined}
-              aria-label={guide ? undefined : plot.name + ' at ' + plot.coords.join(', ')}
-            >
-              <g opacity={plot.reference ? graphStyle.referenceOpacity : graphStyle.activeOpacity}>
-                {plot.showOffset && (
-                  <g stroke={plot.color} strokeDasharray="3 3" opacity="0.65">
-                    <line x1={baseX} y1={baseY} x2={startX} y2={startY} />
-                    <line x1={endX} y1={endY} x2={x} y2={y} />
-                  </g>
-                )}
-                {!scalar && visibleArrow && (
-                  <line
-                    x1={startX}
-                    y1={startY}
-                    x2={x}
-                    y2={y}
-                    stroke={plot.color}
-                    strokeWidth={guide ? graphStyle.guideWidth : graphStyle.vectorWidth}
-                    strokeDasharray={plot.role === 'guide' ? '6 5' : undefined}
-                    markerEnd={outline ? undefined : `url(#${prefix + colors.indexOf(plot.color)})`}
+        {laidOut.map(
+          ({ plot, x, y, startX, startY, baseX, baseY, endX, endY, color, width, length }) => {
+            if (plot.role === 'checkpoint') return null
+            const scalar = plot.scalar
+            const outline = plot.role === 'outline'
+            const guide = plot.role === 'guide' || outline
+            const visibleArrow = length > 1
+            return (
+              <g
+                key={plot.name}
+                data-reference={plot.reference || undefined}
+                aria-label={guide ? undefined : plot.name + ' at ' + plot.coords.join(', ')}
+              >
+                <g
+                  opacity={plot.reference ? graphStyle.referenceOpacity : graphStyle.activeOpacity}
+                >
+                  {plot.showOffset && (
+                    <g stroke={plot.color} strokeDasharray="3 3" opacity="0.65">
+                      <line x1={baseX} y1={baseY} x2={startX} y2={startY} />
+                      <line x1={endX} y1={endY} x2={x} y2={y} />
+                    </g>
+                  )}
+                  {!scalar && visibleArrow && (
+                    <line
+                      x1={startX}
+                      y1={startY}
+                      x2={x}
+                      y2={y}
+                      stroke={color}
+                      strokeWidth={width}
+                      strokeDasharray={plot.role === 'guide' ? '6 5' : undefined}
+                      markerEnd={
+                        outline
+                          ? undefined
+                          : `url(#${prefix + markers.findIndex(([key]) => key === color + width)})`
+                      }
+                    />
+                  )}
+                  {!guide && <circle cx={x} cy={y} r={scalar ? 6 : width} fill={color} />}
+                </g>
+                {plot.id && onMove && (
+                  <circle
+                    className="grip"
+                    cx={x}
+                    cy={y}
+                    r={graphStyle.handleRadius}
+                    fill="transparent"
+                    onPointerDown={(event) => {
+                      event.stopPropagation()
+                      begin(event, plot)
+                    }}
                   />
                 )}
-                {!guide && (
-                  <circle cx={x} cy={y} r={scalar ? 6 : graphStyle.vectorWidth} fill={plot.color} />
-                )}
               </g>
-              {!guide && (
-                <text
-                  x={x + graphStyle.labelOffset}
-                  y={y - graphStyle.labelOffset}
-                  className="plot-label"
-                  fill={plot.color}
-                  opacity={plot.reference ? graphStyle.ghostLabelOpacity : graphStyle.activeOpacity}
-                >
-                  {plot.name}
-                </text>
-              )}
-              {plot.id && onMove && (
-                <circle
-                  className="grip"
-                  cx={x}
-                  cy={y}
-                  r={graphStyle.handleRadius}
-                  fill="transparent"
-                  onPointerDown={(event) => {
-                    event.stopPropagation()
-                    begin(event, plot)
-                  }}
-                />
-              )}
-            </g>
-          )
-        })}
+            )
+          },
+        )}
         <circle cx={center[0]} cy={center[1]} r="3" fill={graphStyle.originColor} />
+        {laidOut.map(
+          ({ plot, x, y, color }) =>
+            plot.role === 'checkpoint' && (
+              <circle
+                key={plot.name}
+                cx={x}
+                cy={y}
+                r={graphStyle.checkpointRadius}
+                fill="none"
+                stroke={color}
+                strokeWidth="2"
+              />
+            ),
+        )}
+        {laidOut.map(
+          ({ plot, label, color }) =>
+            label && (
+              <text
+                key={plot.name}
+                x={label[0]}
+                y={label[1]}
+                className="plot-label"
+                fill={color}
+                opacity={plot.reference ? graphStyle.ghostLabelOpacity : graphStyle.activeOpacity}
+              >
+                {plot.name}
+              </text>
+            ),
+        )}
       </svg>
+      {annotation && <div className="graph-annotation">{annotation}</div>}
       <div className="graph-help">
         {dimension === 3
           ? onMove

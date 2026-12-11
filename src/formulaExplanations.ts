@@ -1,6 +1,7 @@
 import { formulas } from './formulas.ts'
-import type { Question } from './homework/model.ts'
-import type { ObjectEntry } from './mathObjects.ts'
+import type { ObjectEntry, Operation } from './mathObjects.ts'
+import { operations } from './operationDefinitions.ts'
+import type { Workspace } from './storage.ts'
 
 const vector = (name: string, ...cells: string[]): ObjectEntry => ({
   id: name,
@@ -23,6 +24,12 @@ const R = matrix('R', ['1', '2'], ['2', '4'])
 const P = matrix('P', ['1', '1'], ['0', '1'])
 const C = matrix('C', ['1', '0'], ['1', '1'], ['1', '2'])
 const b = vector('b', '1', '2', '2')
+const scalar = (name: string, cell: string): ObjectEntry => ({
+  id: name,
+  name,
+  kind: 'scalar',
+  cells: [[cell]],
+})
 
 type Note = { symbols: string; reason: string; givens: ObjectEntry[] }
 const notes: Record<string, Note> = {
@@ -43,7 +50,7 @@ const notes: Record<string, Note> = {
     givens: [u, v],
   },
   norm: {
-    symbols: 'v is the vector. ‖v‖ is its length.',
+    symbols: 'u is the example vector. ‖u‖ is its length.',
     reason: 'The squared perpendicular components add by the Pythagorean theorem.',
     givens: [u],
   },
@@ -121,31 +128,149 @@ const notes: Record<string, Note> = {
   },
 }
 
+const operationNotes: Partial<
+  Record<
+    Operation,
+    Note & {
+      notation: string
+      description: string
+      expression?: string
+    }
+  >
+> = {
+  expression: {
+    notation: '2u − v',
+    description: 'Combine several operations in one equation with named objects.',
+    symbols: 'u and v are vectors with matching dimensions.',
+    reason: 'Parentheses control grouping. Multiplication happens before subtraction.',
+    givens: [u, v],
+    expression: '2 * u - v',
+  },
+  scale: {
+    notation: 'ku = (ku₁, ku₂, …)',
+    description: 'Stretch, shrink, or reverse a vector or matrix using one multiplier.',
+    symbols: 'k is a scalar. u is the vector being scaled.',
+    reason: 'The same multiplier applies to every entry.',
+    givens: [scalar('k', '-2'), u],
+  },
+  divide: {
+    notation: 'u/k = (1/k)u',
+    description: 'Divide each entry by the same nonzero scalar.',
+    symbols: 'u is the input vector. k is a nonzero scalar.',
+    reason: 'Division by a nonzero scalar is scaling by its reciprocal.',
+    givens: [u, scalar('k', '2')],
+  },
+  power: {
+    notation: 'A² = AA',
+    description: 'Apply the same square-matrix transformation repeatedly.',
+    symbols:
+      'A is a square matrix. The exponent counts repeated applications for positive integers.',
+    reason: 'A matrix power composes the transformation with itself.',
+    givens: [A, scalar('n', '2')],
+  },
+  squareRoot: {
+    notation: '√x = y, where y ≥ 0 and y² = x',
+    description: 'Find the nonnegative square root of a real number.',
+    symbols: 'x is a nonnegative scalar. y is the principal square root.',
+    reason:
+      'Extract square factors to simplify the exact result before making a decimal approximation.',
+    givens: [scalar('x', '18')],
+  },
+  hadamard: {
+    notation: '(u ⊙ v)ᵢ = uᵢvᵢ',
+    description: 'Multiply matching entries to apply independent coordinate weights.',
+    symbols: 'u and v have the same shape. The index i selects matching entries.',
+    reason: 'Each output entry depends on just one pair of input entries.',
+    givens: [u, v],
+  },
+  cross: {
+    notation: 'u × v = (u₂v₃ − u₃v₂, u₃v₁ − u₁v₃, u₁v₂ − u₂v₁)',
+    description: 'Find a perpendicular direction in three dimensions.',
+    symbols: 'u and v are 3D vectors. Their ordered pair sets the orientation.',
+    reason: 'The result follows the right-hand rule and its length is the parallelogram area.',
+    givens: [vector('u', '2', '0', '1'), vector('v', '1', '3', '0')],
+  },
+  normalize: {
+    notation: 'û = u / ‖u‖',
+    description: 'Turn a nonzero vector into a unit vector with the same direction.',
+    symbols: 'u is the input vector and ‖u‖ is its length.',
+    reason: 'Dividing by the original length makes the result one unit long.',
+    givens: [u],
+  },
+  transpose: {
+    notation: '(Aᵀ)ᵢⱼ = Aⱼᵢ',
+    description: 'Swap rows and columns to change how the entries are arranged.',
+    symbols: 'A is the input matrix and i, j are row and column indices.',
+    reason: 'The graph shows each original row becoming a column vector of Aᵀ.',
+    givens: [C],
+  },
+  determinant: {
+    notation: 'det([a, b; c, d]) = ad − bc',
+    description: 'Measure how a square matrix scales signed area in 2D or signed volume in 3D.',
+    symbols: 'a, b, c, and d are the entries of a 2 × 2 matrix.',
+    reason: 'A negative determinant reverses orientation. Zero means the shape collapses.',
+    givens: [B],
+  },
+  ref: {
+    notation: 'A → REF(A)',
+    description: 'Use row operations to make pivots visible and solve systems by substitution.',
+    symbols: 'A is the input matrix. A pivot is the first nonzero entry in an echelon row.',
+    reason: 'Eliminate entries below each pivot. Move each successive pivot farther to the right.',
+    givens: [matrix('A', ['2', '1', '3'], ['4', '3', '7'])],
+  },
+  rref: {
+    notation: 'A → RREF(A)',
+    description: 'Reduce a matrix until each pivot column shows its leading entry explicitly.',
+    symbols: 'A is the input matrix. Each pivot is scaled to one.',
+    reason: 'Clear entries both above and below each pivot. The resulting reduced form is unique.',
+    givens: [matrix('A', ['2', '1', '3'], ['4', '3', '7'])],
+  },
+  inverse: {
+    notation: 'AA⁻¹ = A⁻¹A = I',
+    description: 'Find the matrix that reverses an invertible linear transformation.',
+    symbols: 'A is an invertible square matrix. I is the identity.',
+    reason:
+      'Apply the same row operations to A and I until A becomes I. The other block becomes A⁻¹.',
+    givens: [A],
+  },
+  eigenvalues: {
+    notation: 'det(λI − A) = 0',
+    description: 'Find the scale factors of directions preserved by the matrix.',
+    symbols: 'A is a 2 × 2 matrix in this example. λ is a candidate scale factor.',
+    reason: 'A root makes λI − A singular, so a nonzero eigenvector exists.',
+    givens: [A],
+  },
+}
+
 export function formulaExample(id: string) {
-  const formula = formulas.find((item) => item.id === id)
-  const note = notes[id]
-  if (!formula || !note) return
-  const example: Question = {
+  const operation = operations.find((item) => id === 'operation:' + item.id)
+  const formula =
+    formulas.find((item) => item.id === id) ?? formulas.find((item) => item.op === operation?.id)
+  const fallback = operation && operationNotes[operation.id]
+  const note = fallback ?? (formula && notes[formula.id])
+  const op = operation?.id ?? formula?.op
+  if (!note || !op) return
+  const title = operation?.label ?? formula!.title
+  const workspace: Workspace = {
     id: 'explain-' + id,
-    module: formula.topic,
-    section: formula.title,
-    difficulty: 'Medium',
-    type: 'Written',
-    format: 'Number or expression',
-    prompt: formula.description,
-    hint: '',
-    givens: note.givens,
+    title,
+    objects: structuredClone(note.givens),
     equations: [
       {
         name: 'r',
-        op: formula.op,
-        a: note.givens[0].name,
+        op,
+        a: fallback?.expression ?? note.givens[0].name,
         b: note.givens[1]?.name ?? '',
         c: note.givens[2]?.name,
-        formulaId: id,
+        formulaId: fallback ? undefined : formula?.id,
       },
     ],
-    steps: [{ text: note.reason, formula: formula.notation, equation: 'r' }],
   }
-  return { formula, note, example }
+  return {
+    title,
+    notation: fallback?.notation ?? formula!.notation,
+    description: fallback?.description ?? formula!.description,
+    note,
+    workspace,
+  }
 }

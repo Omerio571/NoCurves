@@ -110,16 +110,16 @@ export function Toolbox({
                           </span>
                           {entry.description && <small>{entry.description}</small>}
                         </button>
-                        {tab === 'Formulas' && (
-                          <button
-                            type="button"
-                            className="formula-help"
-                            aria-label={'Explain ' + entry.title}
-                            onClick={() => explain(entry.id)}
-                          >
-                            ?
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="formula-help"
+                          aria-label={'Explain ' + entry.title}
+                          onClick={() =>
+                            explain(tab === 'Operations' ? 'operation:' + entry.id : entry.id)
+                          }
+                        >
+                          ?
+                        </button>
                       </div>
                     ))}
                 </div>

@@ -17,6 +17,7 @@ export function useGraphNavigation(
   settings: GraphSettings,
   onSettings: (settings: GraphSettings) => void,
   dragging: RefObject<unknown>,
+  suspended = false,
 ) {
   const [preview, setPreview] = useState<GraphSettings | null>(null)
   const live = useRef<GraphSettings | null>(null)
@@ -96,7 +97,7 @@ export function useGraphNavigation(
 
   useEffect(() => {
     const surface = svg.current
-    if (!surface) return
+    if (!surface || suspended) return
     function scroll(event: WheelEvent) {
       event.preventDefault()
       if (dragging.current) return
@@ -147,7 +148,7 @@ export function useGraphNavigation(
       surface.removeEventListener('wheel', scroll)
       stop()
     }
-  }, [svg, current, commit, display, stop, dragging])
+  }, [svg, current, commit, display, stop, dragging, suspended])
 
   return { camera: preview ?? settings, current, commit, beginManual, display, animateTo, manual }
 }

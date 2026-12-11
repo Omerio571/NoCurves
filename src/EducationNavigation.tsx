@@ -24,6 +24,7 @@ type Props = {
   openLesson: (lessonId: string) => void
   openHomework: (lessonId?: string) => void
   openSandbox: () => void
+  openVisualDemonstrations: () => void
 }
 
 function HomeworkProgress({
@@ -87,6 +88,7 @@ export function EducationNavigation({
   openLesson,
   openHomework,
   openSandbox,
+  openVisualDemonstrations,
 }: Props) {
   const [deleting, setDeleting] = useState<string>()
   if (page === 'menu')
@@ -106,6 +108,11 @@ export function EducationNavigation({
             Build equations and explore freely
           </DestinationTile>
         </div>
+        <p>
+          <button className="secondary" onClick={openVisualDemonstrations}>
+            Visual Demonstrations
+          </button>
+        </p>
       </main>
     )
   if (page === 'module' && module)

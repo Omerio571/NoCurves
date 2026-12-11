@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Replaced the formula pop-up with a full-page, editable workspace for each formula and operation. The return action restores the original session.
+
+- Added a separate Visual Demonstrations area with animated basis changes, matrix composition, and signed determinant area.
+- Expanded shear, rotation, scaling, and reflection demonstrations with selectable steps and distinct solid and dashed grids.
+- Added projection, eigenvector, and change-of-basis demonstrations with a right-angle marker, preserved direction, and alternate coordinates at a fixed endpoint.
+
 ## 0.2.0 · Custom modules and visual calculations
 
 ### Added

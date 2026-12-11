@@ -6,7 +6,7 @@ import { vectorAdditionQuestions } from './homework/vectorAddition.ts'
 import { sectionCompletion } from './homework/completion.ts'
 import type { HomeworkShelf } from './homework/completion.ts'
 
-export type EducationSection = {
+type EducationSection = {
   lesson: string
   bankSection: string
   bank: Question[]

@@ -133,6 +133,173 @@ main {
   width: calc(100% - 2 * var(--studio-gutter));
   padding-block: var(--studio-block-padding);
 }
+.visual-demonstrations {
+  width: min(1160px, calc(100% - 2 * var(--page-gutter)));
+}
+.visual-demonstration-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(0, 3.3fr);
+  align-items: start;
+  gap: var(--panel-gap);
+}
+.visual-demonstration-layout.graph-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+.graph-annotation {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
+  width: min(42%, 320px);
+  pointer-events: none;
+}
+.graph-annotation .visual-step-explanation {
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+}
+.visual-demonstration-steps {
+  padding: var(--panel-padding);
+}
+.visual-demonstration-steps h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.visual-demonstration-steps ol {
+  margin: 0;
+  padding-inline-start: 1.45em;
+}
+.visual-demonstration-steps button {
+  width: 100%;
+  padding: 8px;
+  border-radius: var(--control-radius);
+  text-align: left;
+}
+.visual-demonstration-steps button[aria-current='step'] {
+  background: var(--lime-wash);
+  border-color: var(--accent-border);
+}
+.visual-grid-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.visual-grid-legend i {
+  width: 18px;
+  border-top: 2px solid currentColor;
+  border-radius: 0;
+}
+.visual-grid-legend .reference-grid-swatch {
+  border-top-style: dashed;
+}
+.visual-graph-caption {
+  flex-wrap: wrap;
+}
+.visual-step-explanation {
+  display: grid;
+  gap: 6px;
+  padding: var(--panel-padding);
+  background: var(--paper-raised);
+  border-bottom: 1px solid var(--rule);
+}
+.visual-step-explanation h2,
+.visual-step-explanation p {
+  margin: 0;
+  font-size: 14px;
+}
+.visual-basis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.visual-basis span {
+  padding: 2px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  font: 700 14px var(--math);
+}
+.visual-basis [data-focused] {
+  border-color: currentColor;
+  background: var(--paper);
+}
+.visual-comparison {
+  display: flex;
+  margin-inline-start: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  overflow: hidden;
+}
+.visual-comparison button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.visual-comparison button[aria-pressed='true'] {
+  background: var(--lime-wash);
+  font-weight: 700;
+}
+.visual-comparison button:focus-visible {
+  outline-offset: -2px;
+}
+@media (max-width: 720px) {
+  .visual-demonstration-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visual-demonstration-steps ol {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    list-style: none;
+  }
+  .visual-demonstration-steps li {
+    flex: 0 0 auto;
+    max-width: 65%;
+  }
+  .visual-demonstration-steps button {
+    height: 100%;
+    border-color: var(--rule);
+  }
+  .graph-with-annotation {
+    display: grid;
+  }
+  .graph-with-annotation .graph-annotation {
+    position: static;
+    grid-row: 1;
+    width: auto;
+    margin: 8px;
+  }
+  .graph-with-annotation .view-controls {
+    position: static;
+    grid-row: 2;
+    justify-self: start;
+    margin-inline-start: 8px;
+  }
+}
+.visual-demonstration-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--panel-gap);
+}
+.visual-demonstration-picker label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.visual-demonstration-picker button[aria-pressed='true'] {
+  background: var(--lime-wash);
+  border-color: var(--accent-border);
+}
+.visual-demonstration-picker select {
+  max-width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  padding: 6px;
+  background: var(--paper);
+}
 .heading {
   display: flex;
   justify-content: space-between;
@@ -722,17 +889,6 @@ h1 input {
   text-align: right;
   font-size: 11px;
 }
-.tutor-panel {
-  margin-top: 13px;
-  border: 1px solid #d5dacb;
-  background: #eef0e4;
-  border-radius: 7px;
-  padding: 11px 13px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 .tutor-content {
   display: flex;
   align-items: center;
@@ -979,17 +1135,13 @@ footer {
   background: color-mix(in srgb, #d8e3b6 calc(100% * var(--highlight-progress, 1)), transparent);
 }
 
-.tutor-panel {
-  margin-bottom: var(--panel-gap);
+.formula-studio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.formula-explanation {
-  width: min(710px, calc(100% - 28px));
-  max-height: 85vh;
-  padding: 0;
-  color: var(--ink);
-}
-.formula-explanation::backdrop {
-  background: #171d1770;
+.formula-studio > p {
+  max-width: 74ch;
 }
 .tool-with-help {
   display: flex;
