@@ -17,15 +17,22 @@ export function EquationSteps({
   steps,
   active,
   choose,
+  onOpen,
   renderCells,
 }: {
   steps: Step[]
   active?: number
   choose: (index: number) => void
+  onOpen?: () => void
   renderCells: (step: Step) => ReactNode
 }) {
   return (
-    <details className="equation-steps">
+    <details
+      className="equation-steps"
+      onToggle={(event) => {
+        if (event.target === event.currentTarget && event.currentTarget.open) onOpen?.()
+      }}
+    >
       <summary>Show steps</summary>
       {groupedSteps(steps).map(({ title, entries }) => {
         const list = (
@@ -38,7 +45,18 @@ export function EquationSteps({
                   onClick={() => choose(index)}
                 >
                   <span>{step.text}</span>
-                  {step.formula && <span className="formula">{step.formula}</span>}
+                  {step.rule && step.rule !== step.formula && (
+                    <span className="formula">{step.rule}</span>
+                  )}
+                  {step.working
+                    ? step.working.map(({ label, equation }) => (
+                        <span className="formula" key={label}>
+                          {label} · {equation}
+                        </span>
+                      ))
+                    : (step.substitution ?? step.formula) && (
+                        <span className="formula">{step.substitution ?? step.formula}</span>
+                      )}
                   {renderCells(step)}
                 </button>
               </li>

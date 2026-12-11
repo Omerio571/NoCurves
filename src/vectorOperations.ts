@@ -29,6 +29,7 @@ export function vectorMeasurement(
       const entry = left[j].mul(right[k]).sub(left[k].mul(right[j]))
       steps.push({
         text: 'Compute the ' + 'xyz'[i] + ' component using the other two axes.',
+        rule: `(u × v)₍${'xyz'[i]}₎ = u₍${'xyz'[j]}₎ v₍${'xyz'[k]}₎ − u₍${'xyz'[k]}₎ v₍${'xyz'[j]}₎`,
         formula: `(${left[j]} × ${right[k]}) − (${left[k]} × ${right[j]}) = ${entry}`,
         arrows: [
           {
@@ -46,6 +47,12 @@ export function vectorMeasurement(
   if (op === 'distance')
     steps.push({
       text: 'Find the displacement between the two endpoints.',
+      rule: 'Δ = u − v',
+      working: left.map((entry, index) => ({
+        label: 'Component ' + (index + 1),
+        equation: `${entry} − (${right[index]}) = ${measured[index]}`,
+      })),
+      workingResultLabel: 'Displacement',
       cells: measured.map((value) => [value]),
       arrows: [{ label: 'Displacement', start: right, end: left }],
     })
@@ -55,6 +62,7 @@ export function vectorMeasurement(
       steps.push({
         phase: 'Square the components',
         text: 'Find the squared contribution from the ' + 'xyz'[axis] + ' component.',
+        rule: `‖v‖² includes v₍${'xyz'[axis]}₎²`,
         formula: '(' + value + ')² = ' + value.mul(value),
         active: [axis],
         arrows: [
@@ -68,6 +76,10 @@ export function vectorMeasurement(
   }
   steps.push({
     text: 'Square the components, then add the squares.',
+    rule:
+      op === 'distance'
+        ? 'd(u, v)² = ‖Δ‖² = Σ Δᵢ²'
+        : '‖' + (op === 'angle' ? 'u' : 'v') + '‖² = Σ ' + (op === 'angle' ? 'u' : 'v') + 'ᵢ²',
     formula: measured.map((value) => '(' + value + ')²').join(' + ') + ' = ' + squared,
   })
   const length = rationalRoot(squared)
@@ -75,14 +87,31 @@ export function vectorMeasurement(
     if (squared.n === 0n) throw Error('The zero vector has no direction to normalize.')
     steps.push({
       text: 'Divide every component by the length.',
+      rule: 'v̂ = v / ‖v‖',
       formula: '‖v‖ = ' + (length ?? '√(' + squared + ')'),
+      working: [
+        {
+          label: 'Find the length',
+          equation: '‖v‖ = √(' + squared + ')' + (length ? ' = ' + length : ''),
+        },
+        ...left.map((entry, i) => ({
+          label: 'Divide component ' + (i + 1),
+          equation:
+            entry +
+            ' ÷ (' +
+            (length ?? '√(' + squared + ')') +
+            ')' +
+            (length ? ' = ' + entry.div(length) : ''),
+        })),
+      ],
     })
     return length
       ? { kind: 'vector', cells: left.map((value) => [value.div(length)]) }
       : { kind: 'vector', cells: a.cells, exact: { type: 'root-denominator', radicand: squared } }
   }
   if (op === 'angle') {
-    const productOfSquares = squared.mul(dotProduct(right, right))
+    const rightSquared = dotProduct(right, right)
+    const productOfSquares = squared.mul(rightSquared)
     if (productOfSquares.n === 0n) throw Error('The angle is undefined for a zero vector.')
     const product = dotProduct(left, right)
     const denominator = rationalRoot(productOfSquares)
@@ -97,7 +126,26 @@ export function vectorMeasurement(
       : undefined
     steps.push({
       text: 'Divide the dot product by the product of the lengths.',
+      rule: 'cos θ = (u · v) / (‖u‖ × ‖v‖)',
       formula: 'cos θ = ' + cosine,
+      working: [
+        {
+          label: 'Dot product',
+          equation:
+            'u · v = ' +
+            left.map((entry, i) => '(' + entry + ' × ' + right[i] + ')').join(' + ') +
+            ' = ' +
+            product,
+        },
+        {
+          label: 'Vector lengths',
+          equation: '‖u‖ = √(' + squared + '),  ‖v‖ = √(' + rightSquared + ')',
+        },
+        {
+          label: 'Divide by the product of the lengths',
+          equation: 'cos θ = ' + product + ' / √(' + productOfSquares + ') = ' + cosine,
+        },
+      ],
     })
     return scalarValue(product, {
       type: 'expression',
@@ -105,5 +153,10 @@ export function vectorMeasurement(
       approximation,
     })
   }
+  steps.push({
+    text: 'Take the nonnegative square root to get the length.',
+    rule: op === 'distance' ? 'd(u, v) = √(‖Δ‖²)' : '‖v‖ = √(‖v‖²)',
+    formula: '√(' + squared + ')' + (length ? ' = ' + length : ''),
+  })
   return length ? scalarValue(length) : scalarValue(squared, { type: 'root', radicand: squared })
 }

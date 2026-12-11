@@ -21,10 +21,7 @@ export function Toolbox({
   const [tab, setTab] = useState<(typeof tabs)[number]>('Operations')
   const groupName = useId()
   return (
-    <section className="panel toolbox">
-      <div className="panel-header">
-        <h2>Toolbox</h2>
-      </div>
+    <section className="toolbox" aria-label="Toolbox">
       <div className="toolbox-body">
         <div className="toolbox-tabs" aria-label="Toolbox categories">
           {tabs.map((item) => (

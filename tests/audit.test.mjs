@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { calculate, evaluate, operations, parseCell } from '../src/math.ts'
 import { formulas } from '../src/formulas.ts'
+import { formulaExample } from '../src/formulaExplanations.ts'
+import { equationSteps } from '../src/calculationSteps.ts'
 import { makeGraphScene } from '../src/graphScene.ts'
 import { matrixOutline } from '../src/matrixScene.ts'
 
@@ -238,7 +240,8 @@ function checkGraph(op, operands, calculation, label = op) {
   const equation = { name: 'result', op, a: 'v0', b: 'v1', c: 'v2' }
   const values = new Map(objects.map(({ name }, i) => [name, operands[i]]))
   values.set('result', calculation.value)
-  for (const step of calculation.steps) {
+  for (const step of equationSteps(equation, calculation, 'components')) {
+    assert.ok(step.rule?.trim(), label)
     const scene = makeGraphScene(objects, values, equation, step, 'components', true)
     assert.ok(scene.motion.length > 0, label)
     assert.ok(
@@ -254,6 +257,40 @@ function checkGraph(op, operands, calculation, label = op) {
       )
   }
 }
+
+test('all toolbox and formula help examples have a symbolic walkthrough and exact output', () => {
+  const ids = [...operations.map(({ id }) => 'operation:' + id), ...formulas.map(({ id }) => id)]
+  for (const id of ids) {
+    const { workspace } = formulaExample(id)
+    const [equation] = workspace.equations
+    const evaluation = evaluate(workspace.objects, workspace.equations)
+    assert.equal(evaluation.errors.size, 0, id)
+    const calculation = evaluation.calculations.get(equation.name)
+    const steps = equationSteps(equation, calculation, 'components')
+    assert.ok(
+      steps.every(({ text, rule }) => text.trim() && rule?.trim()),
+      id,
+    )
+    assert.ok(
+      steps
+        .slice(1, -1)
+        .some(
+          ({ formula, substitution, working, cells }) =>
+            formula || substitution || working?.length || cells,
+        ),
+      id,
+    )
+    assert.deepEqual(steps.at(-1).cells, calculation.value.cells, id)
+  }
+})
+
+test('magnitude keeps norm bars and connects the squared components to the square root', () => {
+  const equation = { name: 'r', op: 'magnitude', a: 'v', b: '' }
+  const steps = equationSteps(equation, calculate('magnitude', vector(3, 4)), 'components')
+  assert.match(steps[0].rule, /r = ‖v‖/)
+  assert.ok(steps.some(({ formula }) => formula === '(3)² + (4)² = 25'))
+  assert.ok(steps.some(({ formula }) => formula === '√(25) = 5'))
+})
 
 test('matrix outlines connect the actual column sums in 2D and 3D', () => {
   const plane = matrixOutline(

@@ -1,4 +1,6 @@
 :root {
+  --studio-font-unit: 1px;
+  --reading-scale: 1;
   --ink: #242820;
   --muted: #62695e;
   --rule: #dcdfd3;
@@ -49,9 +51,21 @@
   --panel-padding: 13px;
   --panel-gap: 13px;
   --page-gutter: max(15px, 4.3vw);
-  --studio-gutter: calc(100% / 18);
+  --studio-gutter: calc(100% / 21);
   --studio-block-padding: calc(100dvh / 18);
+  --studio-height-scale: 1.15;
+  --studio-scroll-height: calc(max(670px, 100dvh - 160px) * var(--studio-height-scale));
   --studio-gap: clamp(8px, 0.8vw, 14px);
+}
+
+:root[data-reading-size='compact'] {
+  --reading-scale: 0.9;
+}
+:root[data-reading-size='large'] {
+  --reading-scale: 1.15;
+}
+:root[data-reading-size='extra-large'] {
+  --reading-scale: 1.3;
 }
 
 :root[data-theme='dark'] {

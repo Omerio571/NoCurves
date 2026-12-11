@@ -50,6 +50,7 @@ export type Saved = {
   tutorMinimized?: boolean
   dragPrecision?: DragPrecision
   theme?: 'light' | 'dark'
+  readingSize?: 'compact' | 'default' | 'large' | 'extra-large'
   homework?: HomeworkShelf
   homeworkQuestion?: string
 }

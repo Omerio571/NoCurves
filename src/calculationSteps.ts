@@ -2,6 +2,7 @@ import { mathDisplay } from './config/math.ts'
 import { formulas } from './formulas.ts'
 import type { Equation, Step, Value } from './mathObjects.ts'
 import { operations } from './operationDefinitions.ts'
+import { operationRule } from './operationRules.ts'
 import { scalarApproximation, scalarNotation } from './scalarExpressions.ts'
 import { constructionSteps } from './vectorConstruction.ts'
 import type { ConstructionMethod } from './vectorConstruction.ts'
@@ -33,13 +34,15 @@ export function prepareCalculation(
     scope === 'dependencies'
       ? related
       : equationSequence(equations, evaluation.dependencies, selectedEquation, scope)
-  const timeline = sequence.flatMap((equation) =>
-    (stepsByEquation.get(equation.name) ?? []).map((step, localIndex) => ({
-      equation,
-      step,
-      localIndex,
-    })),
-  )
+  const timeline = sequence
+    .filter(({ hidden }) => !hidden)
+    .flatMap((equation) =>
+      (stepsByEquation.get(equation.name) ?? []).map((step, localIndex) => ({
+        equation,
+        step,
+        localIndex,
+      })),
+    )
   return { selectedEquation, stepsByEquation, related, timeline }
 }
 
@@ -83,12 +86,17 @@ function operationNotation(equation: Equation, names: string[]) {
   if (op === 'weightedDot') return a + 'ᵀ · ' + c + ' · ' + b
   if (op === 'squareRoot') return '√(' + a + ')'
   if (op === 'magnitude') return '‖' + a + '‖'
+  if (op === 'normalize') return a + ' / ‖' + a + '‖'
+  if (op === 'distance') return '‖' + a + ' − ' + b + '‖'
+  if (op === 'angle') return '∠(' + a + ', ' + b + ')'
   if (op === 'determinant') return 'det(' + a + ')'
   if (op === 'transpose') return '(' + a + ')ᵀ'
   if (op === 'inverse') return '(' + a + ')⁻¹'
   if (op === 'ref' || op === 'rref') return op.toUpperCase() + '(' + a + ')'
   if (op === 'gramSchmidt') return 'Gram–Schmidt(' + a + ')'
   if (op === 'project') return 'proj(' + a + ' onto ' + b + ')'
+  if (op === 'changeBasis') return '(' + a + ')⁻¹' + ' · ' + b
+  if (op === 'characteristic') return 'det(λI − ' + a + ')'
   const operation = operations.find((item) => item.id === op)!
   if (
     [
@@ -107,45 +115,64 @@ function operationNotation(equation: Equation, names: string[]) {
   return operation.label + '(' + names.join(', ') + ')'
 }
 
+export function equationNotation(equation: Equation) {
+  const operation = operations.find((item) => item.id === equation.op)!
+  const names = [equation.a, equation.b, equation.c ?? ''].slice(0, operation.inputs.length)
+  return equation.name + ' = ' + operationNotation(equation, names)
+}
+
+export function substitutedNotation(equation: Equation, operands: Value[]) {
+  if (!operands.length || equation.op === 'expression') return undefined
+  return equation.name + ' = ' + operationNotation(equation, operands.map(valueNotation))
+}
+
+export function operationValuesNotation(op: Equation['op'], operands: Value[]) {
+  return operationNotation({ op, name: '', a: '', b: '' }, operands.map(valueNotation))
+}
+
 export function equationSteps(
   equation: Equation,
   calculation: Calculation,
   method: ConstructionMethod,
 ): Step[] {
   const steps = constructionSteps(equation, calculation, method)
-  const operation = operations.find((item) => item.id === equation.op)!
-  const names = [equation.a, equation.b, equation.c ?? ''].slice(0, operation.inputs.length)
   const operands =
     equation.op === 'expression'
       ? undefined
       : calculation.steps.find((step) => step.operands)?.operands
   const template = formulas.find((item) => item.id === equation.formulaId)
+  const generalRule = template?.notation ?? operationRule(equation.op, operands ?? [])
+  const namedRule = equationNotation(equation) + '\n' + generalRule
   const formula: Step = {
     stage: 'inputs',
+    inputPresentation: 'general',
     text:
       equation.op === 'ref' || equation.op === 'rref'
         ? 'Use row operations to put the matrix into echelon form.'
         : equation.op === 'gramSchmidt'
           ? 'Turn the columns into perpendicular directions without changing their span.'
           : 'Start with the original formula.',
-    formula:
-      equation.name +
-      ' = ' +
-      operationNotation(equation, names) +
-      (template ? ' · ' + template.notation : ''),
+    formula: equationNotation(equation) + (template ? ' · ' + template.notation : ''),
+    rule: namedRule,
     operands,
   }
   const substitution: Step[] = operands?.length
     ? [
         {
           stage: 'inputs',
+          inputPresentation: 'substituted',
           text: 'Replace each input with its current value.',
-          formula: equation.name + ' = ' + operationNotation(equation, operands.map(valueNotation)),
+          formula: substitutedNotation(equation, operands),
+          rule: namedRule,
           operands,
         },
       ]
     : []
-  return [formula, ...substitution, ...steps]
+  return [
+    formula,
+    ...substitution,
+    ...steps.map((step) => ({ ...step, rule: step.rule ?? generalRule })),
+  ]
 }
 
 export function decimalResult(value: Value) {

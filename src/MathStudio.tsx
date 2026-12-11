@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Graph } from './Graph.tsx'
 import { CalculationPanel } from './CalculationPanel.tsx'
-import { ObjectCard, EquationCard, ReadValue } from './WorkspacePanel.tsx'
+import { CalculationStepPanel } from './CalculationStepPanel.tsx'
+import { ObjectCard, EquationCard } from './WorkspacePanel.tsx'
 import { ReorderList } from './ReorderList.tsx'
 import { reorderItems } from './workspaceEditing.ts'
 import { renameReference } from './expressionSyntax.ts'
@@ -72,6 +73,7 @@ export function MathStudio({
   suspended?: boolean
 }) {
   const [graphFocused, setGraphFocused] = useState(false)
+  const [showTools, setShowTools] = useState<boolean>()
   const visualization = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -137,15 +139,27 @@ export function MathStudio({
     return () => document.removeEventListener('keydown', navigateStep)
   }, [seek, stepIndex, suspended, timeline.length])
   const frame = timeline[playback.index]
+  const previousFrame = timeline[playback.index - 1]
   const equation = guidedDemo ? frame?.equation : (frame?.equation ?? selectedEquation)
   const step = frame?.step
-  const stepIsScalar =
-    step?.stage === 'result' && result.values.get(equation?.name ?? '')?.kind === 'scalar'
+  const showToolbox = !graphFocused && !guidedDemo && (showTools ?? !step)
   const frameMethod = frame?.construction ?? method
+  const hiddenEquations = useMemo(
+    () => new Set(workspace.equations.filter(({ hidden }) => hidden).map(({ name }) => name)),
+    [workspace.equations],
+  )
   const scene = useMemo(
     () =>
-      makeGraphScene(workspace.objects, result.values, equation, step, frameMethod, instructional),
-    [workspace.objects, result.values, equation, step, frameMethod, instructional],
+      makeGraphScene(
+        workspace.objects,
+        result.values,
+        equation,
+        step,
+        frameMethod,
+        instructional,
+        hiddenEquations,
+      ),
+    [workspace.objects, result.values, equation, step, frameMethod, instructional, hiddenEquations],
   )
   const guidedBreakdowns = guidedDemo
     ? timeline.reduce((groups, entry, index) => {
@@ -193,12 +207,17 @@ export function MathStudio({
       equations: [...current.equations, { name, op, a, b, c }],
     }))
     setSelected(name)
+    setShowTools(undefined)
     seek(manual ? 0 : null)
     setReplayAll(false)
     setIncludeDependencies(false)
   }
   function updateEquation(previous: Equation, next: Equation) {
     if (selectedEquation?.name === previous.name) setSelected(next.name)
+    if (previous.hidden && !next.hidden && !step) {
+      setSelected(next.name)
+      setShowTools(false)
+    }
     updateWorkspace((current) => ({
       ...current,
       objects:
@@ -275,6 +294,14 @@ export function MathStudio({
                   }
                   color={graphStyle.objectColors[i % graphStyle.objectColors.length]}
                   error={result.errors.get(object.id)}
+                  toggleVisibility={() =>
+                    updateWorkspace((current) => ({
+                      ...current,
+                      objects: current.objects.map((item) =>
+                        item.id === object.id ? { ...item, hidden: !item.hidden } : item,
+                      ),
+                    }))
+                  }
                   remove={() =>
                     updateWorkspace((current) => ({
                       ...current,
@@ -351,6 +378,7 @@ export function MathStudio({
                       : undefined
                 }
                 chooseStep={(index) => {
+                  setShowTools(false)
                   if (guidedDemo) {
                     const entry = guidedBreakdowns?.get(item.name)?.[index]
                     if (entry) seek(entry.index)
@@ -368,11 +396,13 @@ export function MathStudio({
                   }
                 }}
                 error={result.errors.get(item.name)}
-                select={() => {
+                select={(keepCurrentStep) => {
+                  setShowTools(false)
+                  if (keepCurrentStep && frame?.equation?.name === item.name) return
                   setReplayAll(false)
                   setIncludeDependencies(false)
                   setSelected(item.name)
-                  seek(manual ? 0 : null)
+                  seek(keepCurrentStep || manual ? 0 : null)
                 }}
                 update={(next) => updateEquation(item, next)}
                 remove={() =>
@@ -441,130 +471,141 @@ export function MathStudio({
             )}
           </div>
         </div>
-        <Graph
-          key={workspace.id}
-          plots={scene.motion}
-          automatic={scene.dimension}
-          gridTransform={scene.grid}
-          area={scene.area}
-          areaReference={scene.areaReference}
-          showReferences={scene.showReferences}
-          annotation={
-            step ? (
-              <div className="visual-step-explanation calculation-graph-note">
-                {graphFocused && (
-                  <h3 className="focused-step-heading">
-                    Step {playback.index + 1} of {timeline.length}
-                  </h3>
-                )}
-                <p>{step.text}</p>
-                {step.formula && <div className="formula">{step.formula}</div>}
-                {step.cells ? (
-                  <ReadValue
-                    cells={step.cells}
-                    active={step.active}
-                    exact={step.exact}
-                    scalar={stepIsScalar}
-                  />
-                ) : (
-                  graphFocused &&
-                  step.stage === 'inputs' &&
-                  step.operands &&
-                  step.operands.length > 0 && (
-                    <div className="focused-step-values">
-                      {step.operands.map((operand, index) => (
-                        <div className="focused-step-operand" key={index}>
-                          {equation && [equation.a, equation.b, equation.c][index]} =
-                          <ReadValue {...operand} scalar={operand.kind === 'scalar'} />
-                        </div>
-                      ))}
-                    </div>
-                  )
-                )}
-              </div>
-            ) : undefined
-          }
-          framingStep={step ? `${equation?.name ?? ''}:${playback.index}` : undefined}
-          stepPlots={scene.fit}
-          fitPlots={() =>
-            timeline
-              .flatMap(
-                (frame) =>
-                  makeGraphScene(
-                    workspace.objects,
-                    result.values,
-                    frame.equation,
-                    frame.step,
-                    frame.construction ?? method,
-                    instructional,
-                  ).fit,
-              )
-              .concat(scene.fit)
-          }
-          paused={playback.paused || suspended}
-          suspended={suspended}
-          speed={playback.speed}
-          settings={workspace.graph}
-          onSettings={(graph) => updateWorkspace((item) => ({ ...item, graph }))}
-          dragPrecision={
-            guidedDemo
-              ? undefined
-              : {
-                  value: dragPrecision,
-                  set: setDragPrecision,
-                }
-          }
-          onMove={
-            guidedDemo
-              ? undefined
-              : (id, changes) =>
-                  updateWorkspace((current) => ({
-                    ...current,
-                    objects: current.objects.map((item) =>
-                      item.id === id ? applyDraggedCoordinates(item, changes) : item,
-                    ),
-                  }))
-          }
-          playbackControls={
-            <CalculationPanel
-              equationName={equation?.name}
-              playback={playback}
-              length={timeline.length}
-              compact
-              showStepDetail={false}
-              scalar={false}
-              demonstration={Boolean(guidedDemo)}
-              canReplayAll={!guidedDemo && workspace.equations.length > 1}
-              replayAll={replayAll}
-              canIncludeDependencies={
-                !guidedDemo &&
-                related.some(
-                  (item) => item !== selectedEquation && result.calculations.has(item.name),
+        <div className="visualization-body">
+          <Graph
+            key={workspace.id}
+            plots={scene.motion}
+            automatic={scene.dimension}
+            gridTransform={scene.grid}
+            area={scene.area}
+            areaReference={scene.areaReference}
+            showReferences={scene.showReferences}
+            framingStep={step ? `${equation?.name ?? ''}:${playback.index}` : undefined}
+            stepPlots={scene.fit}
+            fitPlots={() =>
+              timeline
+                .flatMap(
+                  (frame) =>
+                    makeGraphScene(
+                      workspace.objects,
+                      result.values,
+                      frame.equation,
+                      frame.step,
+                      frame.construction ?? method,
+                      instructional,
+                      hiddenEquations,
+                    ).fit,
                 )
-              }
-              includeDependencies={includeDependencies}
-              toggleDependencies={() => {
-                setReplayAll(false)
-                setIncludeDependencies(!includeDependencies)
-                seek(0)
-              }}
-              toggleReplayAll={() => {
-                setReplayAll(!replayAll)
-                setIncludeDependencies(false)
-                seek(0)
-              }}
-            />
-          }
-        />
+                .concat(scene.fit)
+            }
+            paused={playback.paused || suspended}
+            suspended={suspended}
+            speed={playback.speed}
+            settings={workspace.graph}
+            onSettings={(graph) => updateWorkspace((item) => ({ ...item, graph }))}
+            dragPrecision={
+              guidedDemo
+                ? undefined
+                : {
+                    value: dragPrecision,
+                    set: setDragPrecision,
+                  }
+            }
+            onMove={
+              guidedDemo
+                ? undefined
+                : (id, changes) =>
+                    updateWorkspace((current) => ({
+                      ...current,
+                      objects: current.objects.map((item) =>
+                        item.id === id ? applyDraggedCoordinates(item, changes) : item,
+                      ),
+                    }))
+            }
+            playbackControls={
+              timeline.length > 0 && (
+                <CalculationPanel
+                  equationName={equation?.name}
+                  playback={playback}
+                  length={timeline.length}
+                  compact
+                  showStepDetail={false}
+                  scalar={false}
+                  demonstration={Boolean(guidedDemo)}
+                  canReplayAll={
+                    !guidedDemo && workspace.equations.length - hiddenEquations.size > 1
+                  }
+                  replayAll={replayAll}
+                  canIncludeDependencies={
+                    !guidedDemo &&
+                    related.some(
+                      (item) =>
+                        !item.hidden &&
+                        item !== selectedEquation &&
+                        result.calculations.has(item.name),
+                    )
+                  }
+                  includeDependencies={includeDependencies}
+                  toggleDependencies={() => {
+                    setReplayAll(false)
+                    setIncludeDependencies(!includeDependencies)
+                    seek(0)
+                  }}
+                  toggleReplayAll={() => {
+                    setReplayAll(!replayAll)
+                    setIncludeDependencies(false)
+                    seek(0)
+                  }}
+                />
+              )
+            }
+          />
+          <aside className="step-sidebar" aria-label="Steps and toolbox">
+            {!graphFocused && !guidedDemo && (
+              <div className="step-sidebar-tabs" role="group" aria-label="Visualization sidebar">
+                <button
+                  type="button"
+                  aria-pressed={!showToolbox}
+                  onClick={() => setShowTools(false)}
+                >
+                  Steps
+                </button>
+                <button type="button" aria-pressed={showToolbox} onClick={() => setShowTools(true)}>
+                  Toolbox
+                </button>
+              </div>
+            )}
+            <div className="step-sidebar-scroll" hidden={showToolbox}>
+              {step ? (
+                <CalculationStepPanel
+                  step={step}
+                  previousStep={
+                    previousFrame?.equation?.name === equation?.name
+                      ? previousFrame?.step
+                      : undefined
+                  }
+                  equation={equation}
+                  index={playback.index}
+                  length={timeline.length}
+                  values={result.values}
+                  dependencies={equation ? result.dependencies.get(equation.name) : undefined}
+                  fallbackOperands={
+                    equation
+                      ? stepsByEquation.get(equation.name)?.find((entry) => entry.operands)
+                          ?.operands
+                      : undefined
+                  }
+                />
+              ) : (
+                <p className="empty">Select an equation to see its steps.</p>
+              )}
+            </div>
+            <div className="step-sidebar-scroll" hidden={!showToolbox}>
+              <Toolbox addObject={addObject} addEquation={addEquation} explain={openFormula} />
+            </div>
+          </aside>
+        </div>
       </section>
-
-      {guidedDemo ? (
-        <fieldset disabled className="homework-work-fields">
-          <Toolbox addObject={addObject} addEquation={addEquation} explain={openFormula} />
-        </fieldset>
-      ) : (
-        <Toolbox addObject={addObject} addEquation={addEquation} explain={openFormula} />
-      )}
     </div>
   )
 }

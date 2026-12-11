@@ -19,7 +19,19 @@ export function matrixApplication(
     start('Compute the trace and determinant.')
     steps.push({
       text: 'Use the characteristic polynomial det(λI − A).',
+      rule: 'p(λ) = λ² − tr(A)λ + det(A)',
       formula: 'λ² − (' + trace + ')λ + (' + det + ') = 0',
+      working: [
+        {
+          label: 'Add the diagonal entries',
+          equation: `tr(A) = ${x[0][0]} + (${x[1][1]}) = ${trace}`,
+        },
+        {
+          label: 'Find the determinant',
+          equation: `det(A) = (${x[0][0]} × ${x[1][1]}) − (${x[0][1]} × ${x[1][0]}) = ${det}`,
+        },
+        { label: 'Build the polynomial', equation: `p(λ) = λ² − (${trace})λ + (${det})` },
+      ],
     })
     return finish(
       { kind: 'matrix', cells: [[one, trace.neg(), det]] },
@@ -33,6 +45,7 @@ export function matrixApplication(
     const nullity = x[0].length - rank
     steps.push({
       text: 'Subtract the number of pivots from the number of columns.',
+      rule: 'nullity(A) = columns(A) − rank(A)',
       formula: x[0].length + ' − ' + rank + ' = ' + nullity,
     })
     return finish(
@@ -61,6 +74,7 @@ export function matrixApplication(
       text: leastSquares
         ? 'Form the normal equations AᵀA x̂ = Aᵀb.'
         : 'Write P c = v as an augmented system.',
+      rule: leastSquares ? '(AᵀA)x̂ = Aᵀb' : '[P | v] → [I | c]',
       cells: augmented,
       stage: 'inputs',
     })
@@ -105,9 +119,43 @@ export function matrixApplication(
           { label: 'Projection onto ' + basisLabel, end: projection },
         ]
         steps.push({
-          text: 'Find how much of the current column points along ' + basisLabel + '.',
+          text: 'Find how much of the current remainder r points along ' + basisLabel + '.',
+          rule:
+            'p = (r · ' +
+            basisLabel +
+            ') / (' +
+            basisLabel +
+            ' · ' +
+            basisLabel +
+            ') × ' +
+            basisLabel,
+          working: [
+            {
+              label: 'Dot the remainder with the direction',
+              equation: `r · ${basisLabel} = ${tuple(remaining)} · ${tuple(direction)} = ${numerator}`,
+            },
+            {
+              label: 'Dot the direction with itself',
+              equation: `${basisLabel} · ${basisLabel} = ${tuple(direction)} · ${tuple(direction)} = ${denominator}`,
+            },
+            { label: 'Find the multiplier', equation: `${numerator} ÷ ${denominator} = ${factor}` },
+            {
+              label: 'Scale the direction by that multiplier',
+              equation: `p = (${factor}) × ${tuple(direction)}`,
+            },
+          ],
           formula:
             'Projection = (' +
+            tuple(remaining) +
+            ' · ' +
+            tuple(direction) +
+            ') / (' +
+            tuple(direction) +
+            ' · ' +
+            tuple(direction) +
+            ') × ' +
+            tuple(direction) +
+            '\n= (' +
             numerator +
             ' / ' +
             denominator +
@@ -124,6 +172,11 @@ export function matrixApplication(
             'Subtract the projection. The arrow from the projection tip to the current tip is perpendicular to ' +
             basisLabel +
             '.',
+          rule: 'r′ = r − p',
+          working: remaining.map((entry, component) => ({
+            label: 'Component ' + (component + 1),
+            equation: `${entry} − (${projection[component]}) = ${residual[component]}`,
+          })),
           formula: tuple(remaining) + ' − ' + tuple(projection) + ' = ' + tuple(residual),
           cells: residual.map((entry) => [entry]),
           arrows: [
@@ -141,6 +194,7 @@ export function matrixApplication(
             ? 'Move the remainder to the origin. It is perpendicular to every direction kept so far.'
             : 'Keep the first nonzero column as the starting direction.'
           : 'The remainder is zero. This column contributes no new direction.',
+        rule: independent ? label + ' = ' + (basis.length ? 'r' : columnLabel) : undefined,
         formula: (independent ? label : columnLabel + ' remainder') + ' = ' + tuple(remaining),
         cells: remaining.map((entry) => [entry]),
         arrows: [

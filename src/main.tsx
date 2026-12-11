@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { readDragPrecision } from './config/dragPrecision.ts'
-import { dialogueStepDuration } from './config/animation.ts'
+import { calculationStepDuration, dialogueStepDuration } from './config/animation.ts'
 import { tutorAudio } from './config/audio.ts'
 import { usePlayback } from './usePlayback.ts'
 import { prepareCalculation } from './calculationSteps.ts'
@@ -61,9 +61,13 @@ function App() {
     moveWorkspace,
   } = useWorkspace()
   const darkTheme = data.theme === 'dark'
+  const readingSize = data.readingSize ?? 'default'
   useEffect(() => {
     document.documentElement.dataset.theme = darkTheme ? 'dark' : 'light'
   }, [darkTheme])
+  useEffect(() => {
+    document.documentElement.dataset.readingSize = readingSize
+  }, [readingSize])
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [data.mode])
@@ -187,16 +191,17 @@ function App() {
   const playback = usePlayback(
     timeline.length,
     example ? 0 : null,
-    guidedDemo
-      ? (index) => {
-          const frame = guidedDemo.frames[index]
-          const text = frame?.step.text || frame?.step.formula
-          const duration = frame?.holdMs ?? dialogueStepDuration(text)
-          return !data.muted && data.tutorVoice !== false
-            ? Math.max(duration, tutorReadingTime(text))
-            : duration
-        }
-      : undefined,
+    (index) => {
+      const frame = guidedDemo?.frames[index]
+      if (!frame) return calculationStepDuration(timeline[index]?.step)
+      const text = frame.step.text || frame.step.formula
+      const duration = frame.holdMs ?? dialogueStepDuration(text)
+      const minimum =
+        !data.muted && data.tutorVoice !== false
+          ? Math.max(duration, tutorReadingTime(text))
+          : duration
+      return calculationStepDuration(frame.step, minimum)
+    },
     work?.calculation?.playback,
     formulaOverlay,
   )
@@ -546,6 +551,21 @@ function App() {
               <i />
               {saved ? 'Saved locally' : 'Local storage unavailable'}
             </span>
+            <select
+              className="reading-size"
+              aria-label="Studio text size"
+              title="Studio text size"
+              value={readingSize}
+              onChange={(event) => {
+                const readingSize = event.target.value as Saved['readingSize']
+                setData((current) => ({ ...current, readingSize }))
+              }}
+            >
+              <option value="compact">Text 90%</option>
+              <option value="default">Text 100%</option>
+              <option value="large">Text 115%</option>
+              <option value="extra-large">Text 130%</option>
+            </select>
             <button
               type="button"
               className="theme-toggle"

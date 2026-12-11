@@ -52,6 +52,7 @@ export function vectorComponentPlots(
           start,
           color: plot.color,
           role: 'guide' as const,
+          delay: axis * animation.componentInterval,
         }
       }),
     )

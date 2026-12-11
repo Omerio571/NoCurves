@@ -75,6 +75,8 @@ export function useGraphNavigation(
     }
     const began = performance.now()
     const mix = (a: number, b: number, t: number) => a + (b - a) * t
+    const deltaAngle = target.angle - start.angle
+    const turn = Math.atan2(Math.sin(deltaAngle), Math.cos(deltaAngle))
     function update(now: number) {
       const progress = Math.min(1, (now - began) / cameraSettings.animationMs)
       if (progress === 1) {
@@ -87,7 +89,7 @@ export function useGraphNavigation(
         zoom: mix(start.zoom, target.zoom, t),
         panX: mix(start.panX ?? 0, target.panX ?? 0, t),
         panY: mix(start.panY ?? 0, target.panY ?? 0, t),
-        angle: mix(start.angle, target.angle, t),
+        angle: start.angle + turn * t,
         tilt: mix(start.tilt, target.tilt, t),
       })
       frame.current = requestAnimationFrame(update)

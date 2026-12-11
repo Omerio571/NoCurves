@@ -5,7 +5,7 @@ import { evaluate } from './evaluation.ts'
 import { FloatingTutor } from './FloatingTutor.tsx'
 import { MathStudio } from './MathStudio.tsx'
 import { prepareCalculation } from './calculationSteps.ts'
-import { dialogueStepDuration } from './config/animation.ts'
+import { calculationStepDuration, dialogueStepDuration } from './config/animation.ts'
 import { usePlayback } from './usePlayback.ts'
 import { tutorReadingTime } from './tutorSpeech.ts'
 import type { DragPrecision } from './config/dragPrecision.ts'
@@ -107,9 +107,11 @@ function FormulaStudio({
     0,
     (index) => {
       const text = index === 0 ? entry.note.reason : calculation.timeline[index]?.step.text
-      return !tutor.muted && tutor.voiceEnabled
-        ? Math.max(tutorReadingTime(text), dialogueStepDuration(text))
-        : dialogueStepDuration(text)
+      const minimum =
+        !tutor.muted && tutor.voiceEnabled
+          ? Math.max(tutorReadingTime(text), dialogueStepDuration(text))
+          : dialogueStepDuration(text)
+      return calculationStepDuration(calculation.timeline[index]?.step, minimum)
     },
     undefined,
     suspended,

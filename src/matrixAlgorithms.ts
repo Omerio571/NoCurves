@@ -5,27 +5,63 @@ export function reduceRows(source: Fraction[][], pivotColumns: number, reduced =
   const cells = source.map((row) => [...row])
   const steps: Step[] = []
   let pivot = 0
-  const record = (text: string, active: number[]) =>
-    steps.push({ text, active, cells: cells.map((row) => [...row]) })
+  const record = (text: string, active: number[], rule: string, substitution?: string) =>
+    steps.push({ text, active, rule, substitution, cells: cells.map((row) => [...row]) })
+  const rowLabel = (row: number) => 'R' + (row + 1)
+  const entries = (row: Fraction[]) => '(' + row.join(', ') + ')'
   for (let column = 0; column < pivotColumns && pivot < cells.length; column++) {
     const index = cells.findIndex((row, i) => i >= pivot && row[column].n !== 0n)
     if (index < 0) continue
     if (index !== pivot) {
       ;[cells[pivot], cells[index]] = [cells[index], cells[pivot]]
-      record('Swap rows ' + (index + 1) + ' and ' + (pivot + 1) + '.', [pivot, index])
+      record(
+        'Swap in a row with a nonzero entry in the pivot column.',
+        [pivot, index],
+        rowLabel(pivot) + ' ↔ ' + rowLabel(index),
+        entries(cells[index]) + ' ↔ ' + entries(cells[pivot]),
+      )
     }
     const divisor = cells[pivot][column]
     if (divisor.n !== divisor.d) {
+      const before = cells[pivot]
       cells[pivot] = cells[pivot].map((value) => value.div(divisor))
-      record('Divide row ' + (pivot + 1) + ' by ' + divisor + ' to make the pivot 1.', [pivot])
+      const row = rowLabel(pivot)
+      record(
+        'Divide row ' + (pivot + 1) + ' by its pivot to make the pivot 1.',
+        [pivot],
+        row + ' ← ' + row + ' ÷ pivot',
+        entries(before) + ' ÷ (' + divisor + ') = ' + entries(cells[pivot]),
+      )
     }
     cells.forEach((row, i) => {
       const factor = row[column]
       if (i === pivot || (!reduced && i < pivot) || factor.n === 0n) return
       cells[i] = row.map((value, j) => value.sub(factor.mul(cells[pivot][j])))
-      record('Subtract (' + factor + ') times row ' + (pivot + 1) + ' from row ' + (i + 1) + '.', [
-        i,
-      ])
+      record(
+        'Use row ' +
+          (pivot + 1) +
+          ' to make the entry in row ' +
+          (i + 1) +
+          ', column ' +
+          (column + 1) +
+          ' zero.',
+        [i],
+        rowLabel(i) + ' ← ' + rowLabel(i) + ' − factor × ' + rowLabel(pivot),
+        'factor = ' +
+          row[column] +
+          ' ÷ (' +
+          cells[pivot][column] +
+          ') = ' +
+          factor +
+          '\n' +
+          entries(row) +
+          ' − (' +
+          factor +
+          ') × ' +
+          entries(cells[pivot]) +
+          ' = ' +
+          entries(cells[i]),
+      )
     })
     pivot++
   }

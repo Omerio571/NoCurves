@@ -222,6 +222,20 @@ export function Graph({
       true,
     )
   }
+  function viewFromAxis(angle: number, tilt: number) {
+    if (drag.current) return
+    const next = { ...navigation.current(), angle, tilt }
+    navigation.animateTo(
+      fitCamera(
+        stepPlots ?? plots,
+        next,
+        3,
+        viewportHeight,
+        hasAnnotation ? noteBounds : undefined,
+      ),
+      true,
+    )
+  }
   function resetView() {
     navigation.animateTo({ ...defaultGraph, view }, true)
   }
@@ -490,10 +504,7 @@ export function Graph({
                   aria-label={`View from ${label}`}
                   aria-pressed={camera.angle === angle && camera.tilt === tilt}
                   title={`View from ${label}`}
-                  onClick={() => {
-                    if (!drag.current)
-                      navigation.commit({ ...navigation.beginManual(), angle, tilt })
-                  }}
+                  onClick={() => viewFromAxis(angle, tilt)}
                 >
                   {label.replace('+', '')}
                 </button>

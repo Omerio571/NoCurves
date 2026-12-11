@@ -37,7 +37,7 @@ function eigen2(cells: Fraction[][]) {
           ],
     }
   })
-  return { trace, det, values, spaces }
+  return { trace, det, discriminant, root, values, spaces }
 }
 
 export function spectralOperation(
@@ -51,11 +51,27 @@ export function spectralOperation(
   start('Look for directions that the matrix scales without turning.')
   steps.push({
     text: 'Set the characteristic polynomial equal to zero.',
+    rule: 'det(λI − A) = λ² − tr(A)λ + det(A) = 0',
     formula: 'λ² − (' + spectrum.trace + ')λ + (' + spectrum.det + ') = 0',
   })
   steps.push({
     text: 'Solve the quadratic for λ.',
+    rule: 'λ = (tr(A) ± √(tr(A)² − 4 det(A))) / 2',
     formula: spectrum.values.map((v) => v.toString()).join(', '),
+    working: [
+      {
+        label: 'Find the discriminant',
+        equation: `(${spectrum.trace})² − 4 × (${spectrum.det}) = ${spectrum.discriminant}`,
+      },
+      {
+        label: 'Use the plus sign',
+        equation: `λ₁ = (${spectrum.trace} + ${spectrum.root}) ÷ 2 = ${spectrum.values[0]}`,
+      },
+      {
+        label: 'Use the minus sign',
+        equation: `λ₂ = (${spectrum.trace} − ${spectrum.root}) ÷ 2 = ${spectrum.values[1]}`,
+      },
+    ],
   })
   if (op === 'eigenvalues')
     return finish(
@@ -64,9 +80,15 @@ export function spectralOperation(
     )
   const vectors = spectrum.spaces.flatMap(({ vectors }) => vectors)
   for (const space of spectrum.spaces) {
-    steps.push({ text: 'Find the null space of A − (' + space.lambda + ')I.', cells: space.rows })
+    steps.push({
+      text: 'Find the vectors sent to zero by this shifted matrix.',
+      rule: '(A − λI)v = 0',
+      formula: 'A − (' + space.lambda + ')I',
+      cells: space.rows,
+    })
     steps.push({
       text: 'Use an independent basis for this eigenspace.',
+      rule: 'Av = λv',
       cells: space.vectors[0].map((_, i) => space.vectors.map((vector) => vector[i])),
       arrows: space.vectors.flatMap((vector, index) => [
         { label: 'Eigenvector ' + (index + 1), end: vector },
@@ -89,6 +111,7 @@ export function spectralOperation(
     )
   steps.push({
     text: 'Put the independent eigenvectors in the columns of the change-of-basis matrix P.',
+    rule: 'P = [v₁  v₂], so AP = PD',
     cells: basis,
   })
   return finish(

@@ -14,6 +14,7 @@ export type Plot = {
   enterFrom?: number[]
   rotation?: Rotation
   duration?: number
+  delay?: number
   showOffset?: boolean
   reference?: boolean
   fit?: boolean
@@ -33,13 +34,24 @@ const mix = (a: number[], b: number[], t: number) =>
 
 function frame(motion: Motion): Plot {
   const { from, to } = motion
-  const progress = animation.ease(Math.min(1, motion.elapsed / motion.duration))
+  const progress = animation.ease(Math.max(0, Math.min(1, motion.elapsed / motion.duration)))
   let coords = mix(from.coords, to.coords, progress)
   if (to.rotation && from.coords.length === to.coords.length && !motion.exiting) {
     coords = rotateBetween(from.coords, to.coords, to.rotation, progress) ?? coords
   }
   if (progress === 1) coords = to.coords
   return { ...to, coords, start: mix(from.start ?? origin(from), to.start ?? origin(to), progress) }
+}
+
+function visiblePlots(plots: Plot[], transitions: Map<string, Motion>) {
+  return [
+    ...plots.flatMap((plot) => {
+      const motion = transitions.get(plot.name)
+      if (!motion) return [plot]
+      return motion.elapsed >= 0 ? [frame(motion)] : []
+    }),
+    ...[...transitions.values()].filter((motion) => motion.exiting).map(frame),
+  ]
 }
 
 export function useGraphMotion(
@@ -80,7 +92,7 @@ export function useGraphMotion(
       transitions.set(plot.name, {
         from,
         to: plot,
-        elapsed: 0,
+        elapsed: old ? 0 : -(plot.delay ?? 0),
         duration: plot.duration ?? (old ? animation.move : animation.draw),
         exiting: false,
       })
@@ -88,6 +100,10 @@ export function useGraphMotion(
     for (const [name, old] of previous) {
       if (next.has(name)) continue
       const motion = transitions.get(name)
+      if (motion && motion.elapsed < 0) {
+        transitions.delete(name)
+        continue
+      }
       const from = motion ? frame(motion) : old
       transitions.set(name, {
         from,
@@ -97,12 +113,7 @@ export function useGraphMotion(
         exiting: true,
       })
     }
-    setVisible([
-      ...plots.map((plot) =>
-        transitions.has(plot.name) ? frame(transitions.get(plot.name)!) : plot,
-      ),
-      ...[...transitions.values()].filter((motion) => motion.exiting).map(frame),
-    ])
+    setVisible(visiblePlots(plots, transitions))
   }, [plots, options.immediate, reduced])
 
   useAnimationClock(!options.paused && moving.current.size > 0, options.speed, (delta) => {
@@ -111,12 +122,7 @@ export function useGraphMotion(
       motion.elapsed += delta
       if (motion.elapsed >= motion.duration) transitions.delete(name)
     }
-    setVisible([
-      ...[...target.current.values()].map((plot) =>
-        transitions.has(plot.name) ? frame(transitions.get(plot.name)!) : plot,
-      ),
-      ...[...transitions.values()].filter((motion) => motion.exiting).map(frame),
-    ])
+    setVisible(visiblePlots([...target.current.values()], transitions))
     return transitions.size > 0
   })
   return visible

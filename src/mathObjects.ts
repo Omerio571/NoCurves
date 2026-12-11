@@ -8,6 +8,7 @@ export type ObjectEntry = {
   kind: Kind
   cells: string[][]
   preset?: 'variable' | 'identity'
+  hidden?: boolean
 }
 export type Operation =
   | 'add'
@@ -47,6 +48,7 @@ export type Equation = {
   c?: string
   name: string
   formulaId?: string
+  hidden?: boolean
 }
 export type ExactDisplay =
   | { type: 'root'; radicand: Fraction }
@@ -55,9 +57,16 @@ export type ExactDisplay =
 export type Value = { kind: Kind; cells: Fraction[][]; exact?: ExactDisplay }
 export type Step = {
   arrows?: { label: string; end: Fraction[]; start?: Fraction[]; scalar?: boolean }[]
+  staggerArrows?: boolean
   visual?: VectorVisual
   text: string
   formula?: string
+  rule?: string
+  substitution?: string
+  working?: { label: string; equation: string }[]
+  workingResultLabel?: string
+  scalar?: boolean
+  inputPresentation?: 'general' | 'substituted'
   cells?: Fraction[][]
   exact?: ExactDisplay
   active?: number[]

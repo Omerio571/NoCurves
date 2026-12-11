@@ -1,4 +1,5 @@
 import { one, rationalPower, rationalRoot, zero } from './arithmetic.ts'
+import type { Fraction } from './arithmetic.ts'
 import { determinant, reduceRows } from './matrixAlgorithms.ts'
 import { matrixApplication } from './matrixApplications.ts'
 import { spectralOperation } from './spectralOperations.ts'
@@ -96,6 +97,7 @@ export function calculate(
     }
     steps.push({
       text: 'Multiply the second vector by the weight matrix. Each column of W is scaled by the corresponding coordinate of v.',
+      rule: 't = Wv, then ⟨u, v⟩₍W₎ = u · t',
       stage: 'inputs',
       arrows: [
         { label: 'Input v', end: y.map(([entry]) => entry) },
@@ -109,6 +111,7 @@ export function calculate(
         .map((step) => ({
           ...step,
           phase: 'Apply the weight matrix',
+          rule: '(Wv)ᵢ = row i of W · v',
           operandFocus: step.operandFocus?.map((focus) => ({
             ...focus,
             operand: focus.operand === 0 ? 2 : 1,
@@ -119,6 +122,7 @@ export function calculate(
     const weightedArrow = { label: 'Wv', end: mappedVector }
     steps.push({
       phase: 'Apply the weight matrix',
+      rule: 't = Wv',
       formula: 'Wv = (' + mappedVector.join(', ') + ')',
       text: 'The new vector Wv incorporates the weights. Take its dot product with the first vector.',
       arrows: [weightedArrow],
@@ -131,6 +135,7 @@ export function calculate(
         .map((step) => ({
           ...step,
           phase: 'Take the dot product',
+          rule: 'u · t = Σ uᵢtᵢ, where t = Wv',
           arrows: [
             weightedArrow,
             ...(
@@ -209,9 +214,18 @@ export function calculate(
         const right = y[i][j]
         const result = entrywise ? v.mul(right) : add ? v.add(right) : v.sub(right)
         steps.push({
-          text: 'Combine the matching entries.',
+          text:
+            a.kind === 'matrix'
+              ? `Combine the entries in row ${i + 1}, column ${j + 1}.`
+              : a.kind === 'vector'
+                ? `Combine component ${i + 1} from each vector.`
+                : 'Combine the two numbers.',
           formula: v + (entrywise ? ' × ' : add ? ' + ' : ' − ') + '(' + right + ') = ' + result,
           active: [i],
+          operandFocus: [
+            { operand: 0, row: i, column: j },
+            { operand: 1, row: i, column: j },
+          ],
         })
         return result
       }),
@@ -234,7 +248,7 @@ export function calculate(
         : 'Multiply every entry by the same scalar.',
     )
     const cells = target.cells.map((row, i) =>
-      row.map((v) => {
+      row.map((v, j) => {
         const result = divide ? v.div(factor) : v.mul(factor)
         const formula = divide
           ? v + ' ÷ (' + factor + ')'
@@ -242,7 +256,12 @@ export function calculate(
             ? factor + ' × (' + v + ')'
             : v + ' × (' + factor + ')'
         steps.push({
-          text: 'Scale this entry.',
+          text:
+            target.kind === 'matrix'
+              ? `Scale the entry in row ${i + 1}, column ${j + 1}.`
+              : target.kind === 'vector'
+                ? `Scale component ${i + 1}.`
+                : 'Apply the scalar to the input number.',
           formula: formula + ' = ' + result,
           active: [i],
           arrows:
@@ -308,7 +327,12 @@ export function calculate(
     )
     for (let i = 0; i < Math.abs(Number(exponent.n)); i++) {
       result = calculate('multiply', result, base).value
-      steps.push({ text: 'Multiply by one more copy of the base.', cells: result.cells })
+      steps.push({
+        text: 'Multiply by one more copy of the base.',
+        rule: 'Pₖ = Pₖ₋₁ B, where B is the base',
+        formula: 'P' + (i + 1) + ' = P' + i + ' × B',
+        cells: result.cells,
+      })
     }
     return finish(result, 'Read the resulting matrix power.')
   }
@@ -328,6 +352,7 @@ export function calculate(
     left.forEach((value, i) =>
       steps.push({
         text: 'Multiply the two components along the ' + 'xyz'[i] + ' axis.',
+        rule: `p₍${'xyz'[i]}₎ = u₍${'xyz'[i]}₎ × v₍${'xyz'[i]}₎`,
         formula: value + ' × (' + right[i] + ') = ' + value.mul(right[i]),
         active: [i],
         arrows: [
@@ -339,6 +364,18 @@ export function calculate(
     )
     steps.push({
       text: 'Sum the component products to find the dot product.',
+      rule: 'u · v = Σ uᵢvᵢ',
+      working: [
+        ...left.map((value, i) => ({
+          label: 'Component ' + (i + 1),
+          equation: `(${value}) × (${right[i]}) = ${value.mul(right[i])}`,
+        })),
+        {
+          label: 'Add the products',
+          equation:
+            left.map((value, i) => '(' + value.mul(right[i]) + ')').join(' + ') + ' = ' + product,
+        },
+      ],
       arrows: [{ label: 'Sum of products', end: [product], scalar: true }],
       formula:
         left.map((v, i) => '(' + v + ' × ' + right[i] + ')').join(' + ') +
@@ -353,7 +390,22 @@ export function calculate(
     const factor = product.div(lengthSquared)
     steps.push({
       text: 'Divide by the squared length of the target vector.',
+      rule: 'c = (u · v) / ‖v‖²',
       formula: product + ' ÷ ' + lengthSquared + ' = ' + factor,
+      working: [
+        {
+          label: 'Square and add the target components',
+          equation: right.map((entry) => '(' + entry + ')²').join(' + ') + ' = ' + lengthSquared,
+        },
+        {
+          label: 'Find the projection multiplier',
+          equation: product + ' ÷ ' + lengthSquared + ' = ' + factor,
+        },
+        {
+          label: 'Scale the target vector',
+          equation: 'projᵥ(u) = (' + factor + ') × (' + right.join(', ') + ')',
+        },
+      ],
       arrows: [
         { label: 'Projection', end: right.map((v) => v.mul(factor)) },
         { label: 'Perpendicular residual', start: right.map((v) => v.mul(factor)), end: left },
@@ -396,6 +448,12 @@ export function calculate(
       steps.push({
         phase: 'Apply the matrix',
         text: 'Scale each matrix column by the matching coordinate of the input vector.',
+        staggerArrows: true,
+        rule: 'Av = v₁a₁ + v₂a₂ + ⋯, where aᵢ is column i of A',
+        working: y.map(([factor], column) => ({
+          label: 'Scale column ' + (column + 1),
+          equation: '(' + factor + ') × (' + x.map((row) => row[column]).join(', ') + ')',
+        })),
         arrows: y.map(([factor], column) => ({
           label: 'Scaled column ' + (column + 1),
           end: x.map((row) => row[column].mul(factor)),
@@ -409,9 +467,25 @@ export function calculate(
         const focus = pair(i, j)
         steps.push({
           text: 'Combine row ' + (i + 1) + ' with column ' + (j + 1) + '.',
+          rule:
+            b?.kind === 'vector' ? '(Av)ᵢ = row i of A · v' : '(AB)ᵢⱼ = row i of A · column j of B',
           formula:
             row.map((v, k) => '(' + v + ' × ' + column[k] + ')').join(' + ') + ' = ' + result,
+          working: [
+            ...row.map((entry, k) => ({
+              label: 'Pair ' + (k + 1),
+              equation: `(${entry}) × (${column[k]}) = ${entry.mul(column[k])}`,
+            })),
+            {
+              label: 'Add the products',
+              equation:
+                row.map((entry, k) => '(' + entry.mul(column[k]) + ')').join(' + ') +
+                ' = ' +
+                result,
+            },
+          ],
           cells: [row, column],
+          workingResultLabel: 'Row and column used',
           active: [0, 1],
           operandFocus: focus.operandFocus,
           arrows: [
@@ -434,6 +508,8 @@ export function calculate(
     x.forEach((row, i) =>
       steps.push({
         text: 'Move row ' + (i + 1) + ' into column ' + (i + 1) + ' of the transpose.',
+        rule: '(Aᵀ)ⱼᵢ = Aᵢⱼ',
+        cells: row.map((entry) => [entry]),
         operandFocus: [{ operand: 0, row: i }],
         arrows: [{ label: 'New column ' + (i + 1), end: row }],
       }),
@@ -456,17 +532,33 @@ export function calculate(
   if (op === 'determinant') {
     const result = determinant(x)
     start('Expand along the first row with alternating signs.')
+    const contributions: Fraction[] = []
     if (x.length > 1) {
       x[0].forEach((v, j) => {
-        const minor = determinant(x.slice(1).map((row) => row.filter((_, k) => k !== j)))
+        const minorCells = x.slice(1).map((row) => row.filter((_, k) => k !== j))
+        const minor = determinant(minorCells)
         const sign = j % 2 ? '−' : '+'
+        const term = j % 2 ? v.mul(minor).neg() : v.mul(minor)
+        contributions.push(term)
         steps.push({
           text: 'Omit row 1 and column ' + (j + 1) + ' to find the minor.',
-          formula: sign + ' (' + v + ') × (' + minor + ')',
-          cells: x.slice(1).map((row) => row.filter((_, k) => k !== j)),
+          rule: 'Signed term = (−1)¹⁺ʲ × A₁ⱼ × det(M₁ⱼ)',
+          formula: sign + ' (' + v + ') × (' + minor + ') = ' + term,
+          cells: minorCells,
           active: [0],
           operandFocus: [{ operand: 0, row: 0, column: j }],
         })
+      })
+      steps.push({
+        text: 'Add the signed terms from the first row.',
+        rule: 'det(A) = sum of the signed terms',
+        formula: contributions.map((term) => '(' + term + ')').join(' + ') + ' = ' + result,
+      })
+    } else {
+      steps.push({
+        text: 'A one-entry matrix has that entry as its determinant.',
+        rule: 'det([a]) = a',
+        formula: 'det([' + x[0][0] + ']) = ' + result,
       })
     }
     const measure = x.length === 2 ? 'area' : 'volume'

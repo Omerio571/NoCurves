@@ -157,7 +157,10 @@ export function fitCamera(
   annotation?: { left: number; bottom: number },
 ): GraphSettings {
   const points = fitPoints(objects)
-  if (!points.length) return { ...cameraSettings.defaultView, view: camera.view }
+  if (!points.length) {
+    const { view, angle, tilt } = camera
+    return { ...cameraSettings.defaultView, view, angle, tilt }
+  }
   const unzoomed = { ...camera, zoom: 1, panX: 0, panY: 0 }
   const projected = points.map((point) => projectPoint(point, unzoomed, dimension))
   const xs = projected.map(([x]) => x),

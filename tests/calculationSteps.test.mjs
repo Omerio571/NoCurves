@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decimalResult, equationSequence, equationSteps } from '../src/calculationSteps.ts'
+import {
+  decimalResult,
+  equationSequence,
+  equationSteps,
+  prepareCalculation,
+} from '../src/calculationSteps.ts'
 import { makeGraphScene } from '../src/graphScene.ts'
 import { evaluate } from '../src/math.ts'
 
@@ -16,6 +21,61 @@ const A = {
 }
 const r = { name: 'r', op: 'weightedDot', a: 'u', b: 'u', c: 'A' }
 const w = { name: 'w', op: 'squareRoot', a: 'r', b: '' }
+
+test('a hidden equation keeps its output available to dependent calculations', () => {
+  const hidden = { ...r, hidden: true }
+  const result = evaluate([u, A], [hidden, w])
+  const hiddenStep = equationSteps(hidden, result.calculations.get('r'), 'components').at(-1)
+  const original = makeGraphScene([u, A], result.values, hidden, hiddenStep, 'components', true)
+  assert.ok(original.plots.some(({ name }) => name === 'u'))
+  assert.ok(!original.motion.some(({ name }) => name === 'r' || name === 'Wv'))
+  const nextStep = equationSteps(w, result.calculations.get('w'), 'components').at(-1)
+  const dependent = makeGraphScene(
+    [u, A],
+    result.values,
+    w,
+    nextStep,
+    'components',
+    true,
+    new Set(['r']),
+  )
+  assert.ok(!dependent.plots.some(({ name }) => name === 'r'))
+  assert.ok(dependent.plots.some(({ name }) => name === 'w'))
+  assert.equal(result.values.get('w').exact.radicand.toString(), '30')
+  const prepare = (equations, selected, scope) =>
+    prepareCalculation(equations, result, selected, 'components', scope).timeline
+  assert.equal(prepare([hidden, w], 'r', 'equation').length, 0)
+  for (const scope of ['dependencies', 'all']) {
+    const timeline = prepare([hidden, w], 'w', scope)
+    assert.ok(timeline.length > 0 && timeline.every(({ equation }) => equation.name === 'w'))
+  }
+  assert.equal(prepare([r, w], 'r', 'equation').at(-1).step.stage, 'result')
+})
+
+test('hiding inputs removes their geometry without removing them from calculations', () => {
+  const objects = [
+    { ...u, hidden: true },
+    { ...A, hidden: true },
+    { id: 's', name: 's', kind: 'scalar', cells: [['2']], hidden: true },
+  ]
+  const result = evaluate(objects, [r])
+  assert.equal(result.values.get('r').cells[0][0].toString(), '30')
+  const step = equationSteps(r, result.calculations.get('r'), 'components').at(-1)
+  const hidden = makeGraphScene(objects, result.values, r, step, 'components', true)
+  assert.deepEqual(
+    hidden.plots.map(({ name }) => name),
+    ['r'],
+  )
+  const shown = makeGraphScene(
+    objects.map((object) => ({ ...object, hidden: false })),
+    result.values,
+    r,
+    step,
+    'components',
+    true,
+  )
+  assert.ok(['u', 'A e₁', 's', 'r'].every((name) => shown.plots.some((plot) => plot.name === name)))
+})
 
 test('weighted inner-product steps lead to exact √30 in dependency order', () => {
   const equations = [w, r]
@@ -73,6 +133,7 @@ test('Gram–Schmidt shows the exact projection, then draws the residual from ti
   const result = evaluate([matrix], [equation])
   const steps = equationSteps(equation, result.calculations.get('q'), 'components')
   const projection = steps.find((step) => step.formula?.startsWith('Projection ='))
+  assert.match(projection.rule, /r · q1/)
   assert.deepEqual(
     projection.cells.map(([value]) => String(value)),
     ['1/2', '1/2'],
@@ -94,6 +155,23 @@ test('Gram–Schmidt shows the exact projection, then draws the residual from ti
       ['1', '-1/2'],
     ],
   )
+})
+
+test('row reduction pairs each symbolic move with exact substituted arithmetic', () => {
+  const matrix = {
+    ...A,
+    cells: [
+      ['2', '5'],
+      ['3', '1'],
+    ],
+  }
+  const equation = { name: 'w', op: 'ref', a: 'A', b: '' }
+  const result = evaluate([matrix], [equation])
+  const steps = equationSteps(equation, result.calculations.get('w'), 'components')
+  const elimination = steps.find((step) => step.rule === 'R2 ← R2 − factor × R1')
+  assert.match(elimination.substitution, /factor = 3 ÷ \(1\) = 3/)
+  assert.match(elimination.substitution, /\(3, 1\) − \(3\) × \(1, 5\/2\) = \(0, -13\/2\)/)
+  assert.deepEqual(elimination.active, [1])
 })
 
 test('playback finds transitive dependencies through object cells without replaying unrelated equations', () => {

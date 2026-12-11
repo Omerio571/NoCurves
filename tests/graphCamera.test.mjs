@@ -25,6 +25,7 @@ import { changedDragCoordinates } from '../src/coordinateSnap.ts'
 import { evaluate } from '../src/evaluation.ts'
 import { makeGraphScene } from '../src/graphScene.ts'
 import { constructionSteps } from '../src/vectorConstruction.ts'
+import { animation, calculationStepDuration } from '../src/config/animation.ts'
 
 const defaults = cameraSettings.defaultView
 
@@ -136,6 +137,19 @@ test('Fit All frames complete arrows and ignores infinite construction lines', (
   assert.ok(fitCamera(farPoints, defaults, 1).zoom > 1)
 })
 
+test('axis-aligned fitting frames each projection and preserves the view on empty graphs', () => {
+  const objects = [{ coords: [80, -5, 1] }, { coords: [-32, 13, 45] }]
+  for (const { angle, tilt } of axisViews) {
+    const axisView = { ...defaults, angle, tilt, view: 3, panX: 5000, zoom: 4 }
+    const fitted = fitCamera(objects, axisView, 3, 620)
+    assert.equal(needsFraming(objects, fitted, 3, 620), false)
+    for (const camera of [fitted, fitCamera([], axisView, 3, 620)]) {
+      assert.equal(camera.angle, angle)
+      assert.equal(camera.tilt, tilt)
+    }
+  }
+})
+
 test('step framing responds to growing geometry and clears the explanation box', () => {
   const annotation = { left: 470, bottom: 190 }
   const firstStep = [{ coords: [2, 2] }]
@@ -183,4 +197,22 @@ test('fitting all calculation steps keeps originals, component arrows and the re
   assert.ok(plots.some((plot) => plot.name === 'Sum x'))
   assert.ok(plots.some((plot) => plot.name === 'w'))
   assert.equal(needsFraming(plots, fitCamera(plots, defaults, 2), 2), false)
+})
+
+test('component steps reveal axes in sequence and hold playback through the last reveal', () => {
+  const objects = [
+    { id: 'u', name: 'u', kind: 'vector', cells: [['1'], ['2'], ['3']] },
+    { id: 'v', name: 'v', kind: 'vector', cells: [['4'], ['5'], ['6']] },
+  ]
+  const equation = { name: 'w', op: 'add', a: 'u', b: 'v' }
+  const { values, calculations } = evaluate(objects, [equation])
+  const steps = constructionSteps(equation, calculations.get('w'), 'components')
+  const step = steps.find(({ visual }) => visual?.kind === 'decompose')
+  const scene = makeGraphScene(objects, values, equation, step, 'components', true)
+  assert.deepEqual(
+    scene.motion.filter(({ name }) => /^u [xyz]$/.test(name)).map(({ delay }) => delay),
+    [0, animation.componentInterval, 2 * animation.componentInterval],
+  )
+  assert.ok(calculationStepDuration(step) >= 2 * animation.componentInterval + animation.draw)
+  assert.equal(calculationStepDuration({ text: 'Unstaggered' }), animation.stepInterval)
 })

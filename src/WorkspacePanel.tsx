@@ -32,6 +32,7 @@ export function ReadValue({
   cells,
   scalar,
   active,
+  activeColumns,
   exact,
   reference,
   highlight = 1,
@@ -39,6 +40,7 @@ export function ReadValue({
   cells: Fraction[][]
   scalar?: boolean
   active?: number[]
+  activeColumns?: number[]
   exact?: ExactDisplay
   reference?: boolean
   highlight?: number
@@ -86,23 +88,54 @@ export function ReadValue({
       )}
       <Matrix columns={cells[0].length} className="read-value">
         {cells.flatMap((row, i) =>
-          row.map((value, j) => (
-            <span
-              className={active?.includes(i) ? 'highlight' : ''}
-              style={
-                {
-                  '--highlight-progress': highlight,
-                  opacity: active?.includes(i) ? graphStyle.activeOpacity : opacity,
-                } as CSSProperties
-              }
-              key={i + ',' + j}
-            >
-              {render(value)}
-            </span>
-          )),
+          row.map((value, j) => {
+            const marked = active?.includes(i) || activeColumns?.includes(j)
+            return (
+              <span
+                className={marked ? 'highlight' : ''}
+                style={
+                  {
+                    '--highlight-progress': highlight,
+                    opacity: marked ? graphStyle.activeOpacity : opacity,
+                  } as CSSProperties
+                }
+                key={i + ',' + j}
+              >
+                {render(value)}
+              </span>
+            )
+          }),
         )}
       </Matrix>
     </>
+  )
+}
+
+function GraphVisibilityButton({
+  name,
+  hidden,
+  toggle,
+  disabled,
+}: {
+  name: string
+  hidden?: boolean
+  toggle: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={`${hidden ? 'Show' : 'Hide'} ${name} on graph`}
+      title={hidden ? 'Show on graph' : 'Hide from graph'}
+      onClick={toggle}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="2.5" />
+        {hidden && <path d="m4 4 16 16" />}
+      </svg>
+    </button>
   )
 }
 
@@ -118,6 +151,7 @@ export function ObjectCard({
   reference,
   update,
   remove,
+  toggleVisibility,
 }: {
   object: ObjectEntry
   reorder?: ReactNode
@@ -130,6 +164,7 @@ export function ObjectCard({
   reference?: boolean
   update: (object: ObjectEntry) => void
   remove: () => void
+  toggleVisibility?: () => void
 }) {
   const rows = object.cells.length
   const columns = object.cells[0].length
@@ -182,9 +217,18 @@ export function ObjectCard({
         {reorder}
         {given && <span className="kind given-object">Given</span>}
         <span className="kind">{object.preset === 'variable' ? 'Variable' : object.kind}</span>
-        <button type="button" aria-label={'Remove ' + object.name} onClick={remove}>
-          ×
-        </button>
+        <div className="object-actions">
+          {toggleVisibility && (
+            <GraphVisibilityButton
+              name={object.name}
+              hidden={object.hidden}
+              toggle={toggleVisibility}
+            />
+          )}
+          <button type="button" aria-label={'Remove ' + object.name} onClick={remove}>
+            ×
+          </button>
+        </div>
       </div>
       <div className="object-expression">
         <input
@@ -263,7 +307,7 @@ export function EquationCard({
   chooseStep?: (index: number) => void
   readOnly?: boolean
   error?: string
-  select: () => void
+  select: (keepCurrentStep?: boolean) => void
   update: (equation: Equation) => void
   remove: () => void
 }) {
@@ -346,8 +390,9 @@ export function EquationCard({
         {reorder}
         <button
           className="equation-select"
+          hidden={equation.hidden}
           disabled={readOnly}
-          onClick={select}
+          onClick={() => select(true)}
           aria-pressed={selected}
           aria-label={'View steps for ' + equation.name}
           title="View calculation steps"
@@ -373,13 +418,21 @@ export function EquationCard({
           ))}
         </select>
         {!formula && help}
-        <button
-          disabled={readOnly}
-          aria-label={'Remove equation ' + equation.name}
-          onClick={remove}
-        >
-          ×
-        </button>
+        <div className="object-actions">
+          <GraphVisibilityButton
+            name={'equation ' + equation.name}
+            hidden={equation.hidden}
+            disabled={readOnly}
+            toggle={() => update({ ...equation, hidden: !equation.hidden })}
+          />
+          <button
+            disabled={readOnly}
+            aria-label={'Remove equation ' + equation.name}
+            onClick={remove}
+          >
+            ×
+          </button>
+        </div>
       </div>
       {formula && (
         <div className="formula-guide">
@@ -435,40 +488,43 @@ export function EquationCard({
           operation.id === 'transpose' && <span>ᵀ</span>
         )}
       </div>
-      {error ? (
-        <p className="error" role="status">
-          {error}
-        </p>
-      ) : (
-        result && (
-          <div className="equation-result">
-            <span>=</span>
-            <ReadValue
-              cells={result.cells}
-              exact={result.exact}
-              scalar={result.kind === 'scalar'}
-            />
-            {approximation && <small className="result-approximation">≈ {approximation}</small>}
-          </div>
-        )
-      )}
-      {steps.length > 0 && chooseStep && (
-        <EquationSteps
-          steps={steps}
-          active={activeStep}
-          choose={chooseStep}
-          renderCells={(step) =>
-            step.cells && (
+      <div hidden={equation.hidden}>
+        {error ? (
+          <p className="error" role="status">
+            {error}
+          </p>
+        ) : (
+          result && (
+            <div className="equation-result">
+              <span>=</span>
               <ReadValue
-                cells={step.cells}
-                exact={step.exact}
-                active={step.active}
-                scalar={step.stage === 'result' && result?.kind === 'scalar'}
+                cells={result.cells}
+                exact={result.exact}
+                scalar={result.kind === 'scalar'}
               />
-            )
-          }
-        />
-      )}
+              {approximation && <small className="result-approximation">≈ {approximation}</small>}
+            </div>
+          )
+        )}
+        {steps.length > 0 && chooseStep && (
+          <EquationSteps
+            steps={steps}
+            active={activeStep}
+            choose={chooseStep}
+            onOpen={readOnly || equation.hidden ? undefined : () => select(true)}
+            renderCells={(step) =>
+              step.cells && (
+                <ReadValue
+                  cells={step.cells}
+                  exact={step.exact}
+                  active={step.active}
+                  scalar={step.stage === 'result' && result?.kind === 'scalar'}
+                />
+              )
+            }
+          />
+        )}
+      </div>
     </div>
   )
 }

@@ -105,6 +105,15 @@ a {
   flex-wrap: wrap;
   gap: 6px 10px;
 }
+.reading-size {
+  max-width: 100%;
+  height: 32px;
+  padding-inline: 4px;
+  border: 1px solid #627361;
+  border-radius: var(--control-radius);
+  background: var(--topbar);
+  font-size: 11px;
+}
 .theme-toggle {
   display: grid;
   place-items: center;
@@ -461,8 +470,10 @@ h1 input {
   color: #303b1f;
 }
 .studio {
+  --studio-font-unit: calc(1px * var(--reading-scale));
+  font-size: calc(16 * var(--studio-font-unit));
   display: grid;
-  grid-template-columns: minmax(300px, 1.5fr) minmax(0, 2.9fr) minmax(142px, 0.54fr);
+  grid-template-columns: minmax(224px, 1.065fr) minmax(0, 3.875fr);
   gap: var(--studio-gap);
   align-items: stretch;
 }
@@ -484,7 +495,7 @@ h1 input {
   border-bottom: 1px solid var(--rule);
 }
 .panel-header h2 {
-  font-size: 14px;
+  font-size: calc(14 * var(--studio-font-unit));
   font-weight: 740;
   margin: 0;
 }
@@ -493,16 +504,22 @@ h1 input {
   display: flex;
   flex-direction: column;
 }
+.visualization-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(256px, 25%, 388px);
+  flex: 1;
+  min-height: 0;
+}
 .visualization .graph-frame,
 .visualization .graph {
   flex: 1;
 }
 .visualization .graph {
-  min-height: 330px;
+  min-height: calc(330px * var(--studio-height-scale));
 }
 .visualization .graph::before {
   display: block;
-  padding-top: var(--graph-natural-height);
+  padding-top: calc(var(--graph-natural-height) * var(--studio-height-scale));
   content: '';
 }
 .visualization .graph svg {
@@ -560,26 +577,144 @@ body:has(.studio-graph-focus) {
 .studio-graph-focus .graph {
   min-height: 0;
 }
-.studio-graph-focus .graph-annotation {
-  max-height: 55%;
-  overflow: auto;
-  pointer-events: auto;
-}
-.focused-step-heading {
-  margin: 0 0 4px;
-  font-size: 12px;
-}
-.focused-step-values {
-  margin-top: 6px;
-}
-.focused-step-values,
-.focused-step-operand {
+.step-sidebar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
+  flex-direction: column;
   min-width: 0;
-  max-width: 100%;
+  min-height: 0;
+  border-inline-start: 1px solid var(--rule);
+}
+.step-sidebar-tabs {
+  display: flex;
+  padding: 6px;
+  gap: 3px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper-raised);
+}
+.step-sidebar-tabs button {
+  flex: 1;
+  padding: 5px 3px;
+  border-radius: var(--control-radius);
+  font-size: calc(12 * var(--studio-font-unit));
+}
+.step-sidebar-tabs button[aria-pressed='true'] {
+  background: var(--lime-wash);
+  font-weight: 650;
+}
+.step-sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  max-height: var(--studio-scroll-height);
+}
+.studio-graph-focus .step-sidebar-scroll {
+  max-height: none;
+}
+.step-sidebar .toolbox-body {
+  max-height: none;
+  overflow: visible;
+}
+.step-sidebar-section,
+.step-sidebar-scroll > .empty {
+  padding: 10px 12px;
+}
+.step-sidebar-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.step-sidebar-section + .step-sidebar-section {
+  border-top: 1px solid var(--rule);
+}
+.step-sidebar-section h3 {
+  margin: 0 0 6px;
+  font-size: calc(12 * var(--studio-font-unit));
+}
+.step-sidebar-section p {
+  margin: 0 0 8px;
+  font-size: calc(13 * var(--studio-font-unit));
+}
+.step-sidebar-section .formula {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  margin: 0 0 6px;
+}
+.calculation-working {
+  margin: 0;
+  padding-inline-start: 1.35em;
+}
+.calculation-working li {
+  margin-block: 0 9px;
+  padding-inline-start: 3px;
+}
+.calculation-working li > span,
+.calculation-working-result > span {
+  color: var(--muted);
+  font-size: calc(11 * var(--studio-font-unit));
+}
+.calculation-working-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--control-radius);
+  background: var(--paper-raised);
+}
+.step-sidebar-inputs {
+  margin-top: auto;
+}
+.step-sidebar-inputs dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.step-sidebar-inputs dl > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.step-sidebar-inputs dt {
+  font: italic 700 calc(15 * var(--studio-font-unit)) var(--math);
+  overflow-wrap: anywhere;
+}
+.step-sidebar-inputs dd {
+  margin: 0;
+  min-width: 0;
+  overflow: auto;
+}
+.matrix-in-formula {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.matrix-in-formula .read-value {
+  flex: 0 0 auto;
+}
+.step-sidebar-inputs dl > .matrix-input-item,
+.matrix-input-item dd {
+  display: block;
+}
+.matrix-input-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 78px), 1fr));
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.matrix-input-pair .matrix {
+  width: 100%;
+}
+.previous-step {
+  background: var(--paper-raised);
+}
+.matrix-input-pair h4 {
+  margin: 0 0 4px;
+  font-size: calc(11 * var(--studio-font-unit));
+  color: var(--muted);
+}
+.matrix-input-pair .read-value > span {
+  min-width: 17px;
+  padding-inline: 1px;
 }
 .visualization-header-tools {
   display: flex;
@@ -596,12 +731,12 @@ body:has(.studio-graph-focus) {
 }
 .panel-icon {
   color: var(--muted);
-  font-size: 17px;
+  font-size: calc(17 * var(--studio-font-unit));
 }
 .workspace-body,
 .toolbox-body {
   padding: var(--panel-padding);
-  max-height: max(670px, calc(100dvh - 160px));
+  max-height: var(--studio-scroll-height);
   overflow: auto;
 }
 .toolbox-body {
@@ -610,7 +745,7 @@ body:has(.studio-graph-focus) {
 .section-label {
   display: block;
   text-transform: uppercase;
-  font: 700 11px var(--mono);
+  font: 700 calc(11 * var(--studio-font-unit)) var(--mono);
   letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -626,7 +761,7 @@ body:has(.studio-graph-focus) {
   border-radius: 4px;
   padding: 6px 2px;
   background: var(--paper-raised);
-  font-size: 11px;
+  font-size: calc(11 * var(--studio-font-unit));
   white-space: nowrap;
 }
 .object-card,
@@ -646,16 +781,31 @@ body:has(.studio-graph-focus) {
   min-height: 20px;
 }
 .object-top button:not(.equation-select) {
-  font-size: 17px;
+  font-size: calc(17 * var(--studio-font-unit));
   color: var(--muted);
   line-height: 1;
   padding: 2px 3px 3px;
+}
+.object-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.object-actions svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .kind,
 .equation-select {
   color: var(--muted);
   text-transform: uppercase;
-  font: 700 10px var(--mono);
+  font: 700 calc(10 * var(--studio-font-unit)) var(--mono);
   letter-spacing: 0.07em;
 }
 .equation-select {
@@ -669,13 +819,13 @@ body:has(.studio-graph-focus) {
   gap: 4px;
   min-height: 32px;
   font-family: var(--math);
-  font-size: 18px;
+  font-size: calc(18 * var(--studio-font-unit));
 }
 .math-name {
   width: 2.35em;
   min-width: 0;
   height: 27px;
-  font: italic 700 19px var(--math);
+  font: italic 700 calc(19 * var(--studio-font-unit)) var(--math);
   border: 1px solid transparent;
   background: transparent;
   padding: 2px 3px;
@@ -719,7 +869,7 @@ body:has(.studio-graph-focus) {
 .scalar-field input {
   background: var(--paper);
   border: 1px solid var(--rule);
-  font: 15px var(--math);
+  font: calc(15 * var(--studio-font-unit)) var(--math);
   text-align: center;
   min-width: 0;
   width: 40px;
@@ -732,12 +882,12 @@ body:has(.studio-graph-focus) {
   flex-wrap: wrap;
   margin-top: 6px;
   color: var(--muted);
-  font: 10px var(--mono);
+  font: calc(10 * var(--studio-font-unit)) var(--mono);
 }
 .dimensions select {
   background: transparent;
   border: 0;
-  font-size: 11px;
+  font-size: calc(11 * var(--studio-font-unit));
 }
 .equations-label {
   margin-top: 17px;
@@ -757,14 +907,14 @@ body:has(.studio-graph-focus) {
   border-radius: 3px;
   min-width: 0;
   max-width: 69px;
-  font: italic 16px var(--math);
+  font: italic calc(16 * var(--studio-font-unit)) var(--math);
 }
 .equation-result {
   color: var(--positive-ink);
   margin-left: 8px;
 }
 .read-value {
-  font: 16px var(--math);
+  font: calc(16 * var(--studio-font-unit)) var(--math);
   color: var(--ink);
   text-align: center;
 }
@@ -789,7 +939,7 @@ body:has(.studio-graph-focus) {
 .error,
 .empty {
   color: var(--error-ink);
-  font-size: 12px;
+  font-size: calc(12 * var(--studio-font-unit));
   margin: 6px 0 0;
 }
 .empty {
@@ -797,7 +947,7 @@ body:has(.studio-graph-focus) {
 }
 .live {
   color: var(--muted);
-  font: 700 10px var(--mono);
+  font: 700 calc(10 * var(--studio-font-unit)) var(--mono);
   letter-spacing: 0.07em;
   white-space: nowrap;
 }
@@ -858,13 +1008,13 @@ body:has(.studio-graph-focus) {
   cursor: grab;
 }
 .ticks {
-  font: 10px var(--mono);
+  font: calc(10 * var(--studio-font-unit)) var(--mono);
   fill: var(--muted);
   pointer-events: none;
 }
 .axis-label,
 .plot-label {
-  font: italic 700 17px var(--math);
+  font: italic 700 calc(17 * var(--studio-font-unit)) var(--math);
   paint-order: stroke;
   stroke: var(--graph-paper);
   stroke-width: 3px;
@@ -902,7 +1052,7 @@ body:has(.studio-graph-focus) {
 .zoom button {
   border: 0;
   padding: 5px 8px;
-  font: 11px var(--mono);
+  font: calc(11 * var(--studio-font-unit)) var(--mono);
   min-height: 26px;
 }
 .axis-views button {
@@ -928,10 +1078,10 @@ body:has(.studio-graph-focus) {
   border: 0;
   border-left: 1px solid var(--rule);
   padding: 3px 4px;
-  font: 11px var(--mono);
+  font: calc(11 * var(--studio-font-unit)) var(--mono);
 }
 .zoom button {
-  font-size: 16px;
+  font-size: calc(16 * var(--studio-font-unit));
   min-width: 29px;
   border-right: 1px solid var(--rule);
 }
@@ -943,7 +1093,7 @@ body:has(.studio-graph-focus) {
   left: 12px;
   bottom: 17px;
   color: var(--muted);
-  font: 10px var(--mono);
+  font: calc(10 * var(--studio-font-unit)) var(--mono);
   max-width: 63%;
   pointer-events: none;
 }
@@ -966,7 +1116,7 @@ body:has(.studio-graph-focus) {
   background: var(--paper-raised);
   border-radius: 4px;
   padding: 4px 6px;
-  font-size: 11px;
+  font-size: calc(11 * var(--studio-font-unit));
 }
 .legend {
   display: flex;
@@ -978,7 +1128,7 @@ body:has(.studio-graph-focus) {
   display: flex;
   align-items: center;
   gap: 4px;
-  font: italic 700 14px var(--math);
+  font: italic 700 calc(14 * var(--studio-font-unit)) var(--math);
 }
 .legend i {
   width: 7px;
@@ -1017,12 +1167,12 @@ body:has(.studio-graph-focus) {
   min-height: 36px;
 }
 .step-detail p {
-  font-size: 12px;
+  font-size: calc(12 * var(--studio-font-unit));
   color: var(--muted);
   margin: 3px 0;
 }
 .formula {
-  font: 16px var(--math);
+  font: calc(16 * var(--studio-font-unit)) var(--math);
   overflow-wrap: anywhere;
 }
 .timeline {
@@ -1047,12 +1197,12 @@ body:has(.studio-graph-focus) {
   border: 1px solid var(--rule);
   border-radius: 4px;
   background: var(--paper-raised);
-  font-size: 17px;
+  font-size: calc(17 * var(--studio-font-unit));
 }
 .playback .play {
   background: var(--acid);
   border-color: var(--accent-border);
-  font-size: 12px;
+  font-size: calc(12 * var(--studio-font-unit));
   min-width: 41px;
 }
 .speed select {
@@ -1064,7 +1214,7 @@ body:has(.studio-graph-focus) {
 .toolbox .tool-group summary {
   padding: 8px 4px;
   cursor: pointer;
-  font-size: 12px;
+  font-size: calc(12 * var(--studio-font-unit));
   font-weight: 650;
 }
 .toolbox .tool-group[open] {
@@ -1078,7 +1228,7 @@ body:has(.studio-graph-focus) {
   width: 100%;
   padding: 4px 3px;
   text-align: left;
-  font-size: 12px;
+  font-size: calc(12 * var(--studio-font-unit));
   min-height: 30px;
   border-radius: 4px;
 }
@@ -1093,7 +1243,7 @@ body:has(.studio-graph-focus) {
   border-radius: 3px;
   background: var(--paper-raised);
   color: var(--muted);
-  font: 700 13px var(--math);
+  font: 700 calc(13 * var(--studio-font-unit)) var(--math);
 }
 .tutor-content {
   display: flex;
@@ -1212,7 +1362,7 @@ footer {
 }
 @media (max-width: 1050px) {
   .studio {
-    grid-template-columns: minmax(0, 1fr) minmax(145px, 24%);
+    grid-template-columns: minmax(0, 1fr);
   }
   .visualization {
     grid-column: 1 / -1;
@@ -1225,6 +1375,21 @@ footer {
   .workspace-body,
   .toolbox-body {
     max-height: none;
+  }
+}
+@media (max-width: 640px) {
+  .visualization-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .step-sidebar {
+    border-inline-start: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .step-sidebar-scroll {
+    max-height: 320px;
+  }
+  .studio-graph-focus .visualization-body {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
   }
 }
 @media (max-width: 725px) {
@@ -1291,7 +1456,7 @@ footer {
 .toolbox-tabs button {
   flex: 1 0 auto;
   padding: 4px 3px;
-  font-size: 10px;
+  font-size: calc(10 * var(--studio-font-unit));
   border-radius: 3px;
 }
 .toolbox-tabs button[aria-pressed='true'] {
@@ -1306,14 +1471,14 @@ footer {
 .formula-guide small,
 .result-scalar small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11 * var(--studio-font-unit));
 }
 .operand {
   width: 4.5em;
   padding: 2px 4px;
 }
 .operand::placeholder {
-  font: 10px var(--sans);
+  font: calc(10 * var(--studio-font-unit)) var(--sans);
 }
 .operand-expression {
   flex: 1 1 8em;
@@ -1324,7 +1489,7 @@ footer {
   align-items: center;
   gap: 4px;
   color: var(--accent-ink);
-  font: 10px var(--mono);
+  font: calc(10 * var(--studio-font-unit)) var(--mono);
 }
 .tutor-controls input {
   width: 68px;
@@ -1362,7 +1527,7 @@ footer {
 }
 .formula-confirmation h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: calc(18 * var(--studio-font-unit));
 }
 .formula-studio > p {
   max-width: 74ch;
@@ -1379,7 +1544,7 @@ footer {
   height: 23px;
   flex: none;
   padding: 0;
-  font: 600 12px var(--sans);
+  font: 600 calc(12 * var(--studio-font-unit)) var(--sans);
 }
 .object-card input.active-component {
   background: var(--lime-wash);
@@ -1438,7 +1603,7 @@ footer {
 
 .lesson-video strong {
   margin: 4px 0;
-  font-size: clamp(17px, 2vw, 24px);
+  font-size: clamp(calc(17 * var(--studio-font-unit)), 2vw, 24px);
 }
 
 .lesson-video small {
@@ -1453,7 +1618,7 @@ footer {
   border-radius: var(--control-radius);
   background: var(--topbar);
   color: var(--acid);
-  font-size: clamp(18px, 3vw, 30px);
+  font-size: clamp(calc(18 * var(--studio-font-unit)), 3vw, 30px);
 }
 
 .lesson-video-open {
@@ -1493,7 +1658,7 @@ footer {
   border: 1px solid var(--rule);
   border-radius: var(--control-radius);
   background: var(--paper);
-  font-size: 12px;
+  font-size: calc(12 * var(--studio-font-unit));
   padding: 3px;
 }
 
@@ -1510,7 +1675,7 @@ footer {
 .equation-steps summary {
   cursor: pointer;
   padding: 6px 4px;
-  font-size: 13px;
+  font-size: calc(13 * var(--studio-font-unit));
   font-weight: 650;
 }
 
@@ -1523,7 +1688,7 @@ footer {
 .equation-step-list {
   margin: 6px 0;
   padding-inline-start: 20px;
-  font-size: 13px;
+  font-size: calc(13 * var(--studio-font-unit));
   line-height: 1.45;
 }
 
@@ -1548,7 +1713,7 @@ footer {
 }
 
 .equation-step-list .formula {
-  font-size: 15px;
+  font-size: calc(15 * var(--studio-font-unit));
 }
 
 .result-approximation {

@@ -28,22 +28,32 @@ function toPlot(name: string, value: Value, color: string, id?: string): Plot[] 
 export function makeGraphScene(
   objects: ObjectEntry[],
   values: Map<string, Value>,
-  equation: Equation | undefined,
-  step: Step | undefined,
+  selectedEquation: Equation | undefined,
+  selectedStep: Step | undefined,
   method: ConstructionMethod,
   instructional = false,
+  hiddenEquations?: ReadonlySet<string>,
 ) {
+  const hidden =
+    selectedEquation && (selectedEquation.hidden || hiddenEquations?.has(selectedEquation.name))
+  const equation = hidden ? undefined : selectedEquation
+  const step = hidden ? undefined : selectedStep
   const { objectColors, resultColor } = graphStyle
   const plottedMatrices = new Set<string>()
+  const hiddenPlots = new Set<Plot>()
   const operands = equation ? [equation.a, equation.b, equation.c] : []
   const plots = objects.flatMap((object, i) => {
     const value = values.get(object.name)
     const color = objectColors[i % objectColors.length]
-    if (value?.kind === 'matrix' && (!equation || operands.includes(object.name))) {
-      plottedMatrices.add(object.name)
-      return matrixPlots(object.name, matrixColumns(value), color)
-    }
-    return value ? toPlot(object.name, value, color, object.id) : []
+    const isMatrix = value?.kind === 'matrix' && (!equation || operands.includes(object.name))
+    if (isMatrix) plottedMatrices.add(object.name)
+    const original = isMatrix
+      ? matrixPlots(object.name, matrixColumns(value), color)
+      : value
+        ? toPlot(object.name, value, color, object.id)
+        : []
+    if (object.hidden) original.forEach((plot) => hiddenPlots.add(plot))
+    return original
   })
   const showResult = step?.stage === 'result'
   const matrixName =
@@ -63,6 +73,7 @@ export function makeGraphScene(
   if (equation) {
     for (const [index, name] of operands.entries()) {
       if (!name) continue
+      const before = plots.length
       const value =
         values.get(name) ?? (equation.op === 'expression' ? undefined : step?.operands?.[index])
       if (value?.kind === 'matrix' && !plottedMatrices.has(name)) {
@@ -70,6 +81,9 @@ export function makeGraphScene(
         plottedMatrices.add(name)
       } else if (value && !plots.some((item) => item.name === name)) {
         plots.push(...toPlot(name, value, objectColors[3]))
+      }
+      if (hiddenEquations?.has(name)) {
+        plots.slice(before).forEach((plot) => hiddenPlots.add(plot))
       }
     }
   }
@@ -105,6 +119,7 @@ export function makeGraphScene(
       scalar: arrow.scalar,
       color: objectColors[i % objectColors.length],
       duration: animation.move,
+      delay: step.staggerArrows ? i * animation.componentInterval : undefined,
     }),
   )
   if (vectorSum && a && b && step?.visual) {
@@ -279,7 +294,9 @@ export function makeGraphScene(
     }
   }
 
-  const dimension = Math.max(1, ...[...plots, ...guides].map((plot) => plot.coords.length))
+  // Keep hidden inputs available while constructing the current calculation.
+  const visiblePlots = plots.filter((plot) => !hiddenPlots.has(plot))
+  const dimension = Math.max(1, ...[...visiblePlots, ...guides].map((plot) => plot.coords.length))
   const grid: Plot[] =
     transform || area
       ? basis.map((coords, i) => {
@@ -297,10 +314,10 @@ export function makeGraphScene(
       : []
 
   return {
-    plots,
-    motion: [...plots, ...guides, ...grid],
+    plots: visiblePlots,
+    motion: [...visiblePlots, ...guides, ...grid],
     fit: [
-      ...plots,
+      ...visiblePlots,
       ...guides,
       ...(area
         ? [

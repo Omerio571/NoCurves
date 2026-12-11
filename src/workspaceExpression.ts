@@ -1,6 +1,8 @@
 import { Fraction, parseFraction } from './arithmetic.ts'
 import { parseExpression } from './expressionSyntax.ts'
 import { calculate } from './operations.ts'
+import { operationValuesNotation } from './calculationSteps.ts'
+import { operationRule } from './operationRules.ts'
 import type { Kind, Operation, Step, Value } from './mathObjects.ts'
 
 const scalar = (value: Fraction): Value => ({ kind: 'scalar', cells: [[value]] })
@@ -36,7 +38,16 @@ export function evaluateExpression(source: string, resolve: (name: string) => Va
   const steps: Step[] = []
   function operation(op: Operation, a: Value, b?: Value) {
     const result = calculate(op, a, b)
-    steps.push(...result.steps.map((step) => ({ ...step, operands: b ? [a, b] : [a] })))
+    const operands = b ? [a, b] : [a]
+    steps.push(
+      ...result.steps.map((step) => ({
+        ...step,
+        operands,
+        rule: step.rule ?? operationRule(op, operands),
+        substitution: step.substitution ?? step.formula ?? operationValuesNotation(op, operands),
+        scalar: step.stage === 'result' && result.value.kind === 'scalar',
+      })),
+    )
     return result.value
   }
   const value = parseExpression(source, {
