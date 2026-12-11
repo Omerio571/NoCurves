@@ -12,6 +12,31 @@ const corners: Point[] = [
 const keepVisible = (start: number, end: number) =>
   [Math.min(start, end), Math.max(start, end)] as Range
 
+export const coordinateAxes = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+]
+const coordinatePlanes = [
+  [0, 1],
+  [0, 2],
+  [1, 2],
+] as const
+
+export function mostVisiblePlane(project: (coords: number[]) => Point) {
+  const origin = project([])
+  const tips = coordinateAxes.map((axis) => project(axis))
+  // A unit square has its largest projected area when it faces the camera.
+  const area = ([a, b]: (typeof coordinatePlanes)[number]) =>
+    Math.abs(
+      (tips[a][0] - origin[0]) * (tips[b][1] - origin[1]) -
+        (tips[a][1] - origin[1]) * (tips[b][0] - origin[0]),
+    )
+  return coordinatePlanes.reduce((best, candidate) =>
+    area(candidate) > area(best) ? candidate : best,
+  )
+}
+
 export function visiblePlane(origin: Point, xTip: Point, yTip: Point) {
   const [a, c] = [xTip[0] - origin[0], xTip[1] - origin[1]]
   const [b, d] = [yTip[0] - origin[0], yTip[1] - origin[1]]

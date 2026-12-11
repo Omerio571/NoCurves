@@ -13,7 +13,6 @@ import type { ConstructionMethod } from './vectorConstruction.ts'
 import { objectPresets } from './objectPresets.ts'
 import type { ObjectPreset } from './objectPresets.ts'
 import { operations } from './operationDefinitions.ts'
-import { formulas } from './formulas.ts'
 import { Toolbox } from './Toolbox.tsx'
 import { makeGraphScene } from './graphScene.ts'
 import type { evaluate } from './evaluation.ts'
@@ -121,9 +120,9 @@ export function MathStudio({
     }))
   }
 
-  function addEquation(op: Operation, formulaId?: string) {
+  function addEquation(op: Operation) {
     const definition = operations.find((item) => item.id === op)!
-    const inputs = formulas.find((item) => item.id === formulaId)?.inputs ?? definition.inputs
+    const inputs = definition.inputs
     const available = inputs.map((kinds) =>
       [...result.values].filter(([, value]) => kinds.includes(value.kind)).map(([name]) => name),
     )
@@ -133,7 +132,7 @@ export function MathStudio({
     const name = uniqueName(['w', 'r', 'q'])
     updateWorkspace((current) => ({
       ...current,
-      equations: [...current.equations, { name, op, a, b, c, formulaId }],
+      equations: [...current.equations, { name, op, a, b, c }],
     }))
     setSelected(name)
     seek(manual ? 0 : null)

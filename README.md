@@ -24,7 +24,7 @@ Use **Modules → Custom Modules → Import JSON** to preview, validate, and ins
 
 ## Homework
 
-From **Main Menu**, choose **Modules**, open **Vectors**, then select **Homework** for the original **Vector Addition** set. It has 10 written, five multiple-choice, and five true-or-false questions. Use the filters to browse by module, section, type, difficulty, or progress. Choose a numbered level on the question map to solve it with the shared workspace, graph, equation editor, formula library, and playback controls. The workspace starts with the givens. Type a final answer or select a workspace calculation result, then choose **Check answer**. Use **Demonstrate** for a Professor Lambda walkthrough from the original givens. **Return to My Work** restores your workspace, camera, and calculation position. **Reset Question** restores the givens and clears your calculation workspace while retaining your completion credit.
+From **Main Menu**, choose **Modules**, open **Vectors**, then select **Homework** for the original **Vector Addition** set. It has 10 written, five multiple-choice, and five true-or-false questions. Use the filters to browse by module, section, type, difficulty, or progress. Choose a numbered level on the question map to solve it with the shared workspace, graph, equation editor, toolbox, and playback controls. The workspace starts with the givens. Type a final answer or select a workspace calculation result, then choose **Check answer**. Use **Demonstrate** for a Professor Lambda walkthrough from the original givens. **Return to My Work** restores your workspace, camera, and calculation position. **Reset Question** restores the givens and clears your calculation workspace while retaining your completion credit.
 
 The bank runs from **Very Easy** through **Deadly**. Regular completion uses 19 questions. The optional Deadly challenge has progressive hints and separate saved credit. Finish all regular questions to earn **Completed**. Solve the challenge as well to earn **Mastered**. A custom written vector question can grade a nonzero perpendicular example against one of its given vectors.
 
@@ -41,13 +41,17 @@ Run `npm test` for the math tests, `npm run lint` for ESLint, `npm run format:ch
 ## Use the workspace
 
 - In **Lesson**, use the tutor, shared workspace, and calculation timeline. Turn **Sound on** to start Professor Lambda's synthesized dialogue and adjust **Volume** beside it. **Open in Sandbox** copies the lesson's objects, equations, and graph view. Lesson progress is stored separately. Use **Worked example** during Demonstrate to compare two visual examples. Each lesson links to an optional public companion video.
-- In **Sandbox**, choose a saved workspace card or create a new workspace from the picker. Categories appear as rows on one page. Scroll the page to move between categories and swipe or use the arrow buttons to move through a row. Use **Move to category** on a card to organize saved work. Each card also has **Rename** and **Delete** controls. The **Objects** toolbox includes variable, identity, and zero presets. **Operations** inserts a calculation and **Formulas** inserts an editable template with notation and an explanation.
+- In **Sandbox**, choose a saved workspace card or create a new workspace from the picker. Categories appear as rows on one page. Scroll the page to move between categories and swipe or use the arrow buttons to move through a row. Use **Move to category** on a card to organize saved work. Each card also has **Rename** and **Delete** controls. **Objects** includes variable, identity, and zero presets. **Operations** inserts calculations and includes a **?** button for each explanation.
 - Expand **Show steps** on an equation to see its formula, substitutions, intermediate calculations, and result. Select a step to move the graph and timeline together. **Include dependencies** plays the selected result’s prerequisites first; **All equations** plays the workspace in dependency order.
 - Drag the handle on an object or equation card to reorder it. You can also focus the handle and use the arrow keys. Choose an equation operation from its dropdown and use **Steps** to inspect its calculation.
 - Edit an operand by selecting a suggested name or typing it. An operand that accepts a scalar can also use an expression such as `x/2`. Define vectors and matrices in the workspace and refer to them by name. Unbound variables remain editable while the calculation waits for values.
 - Use **Manual** to reveal steps at your own pace, or play, pause, navigate the timeline, and change speed. Use **Drag precision** beside the graph view controls to snap edited coordinates to integers or up to three decimal places. The preference is saved across workspaces.
 
 ### Navigate the graph
+
+Open **Visual Demonstrations → Try a matrix** to edit a 2 × 2 matrix and drag an input vector. Compare the original grid with the image grid and watch the exact result and determinant update.
+
+Professor Lambda remembers the sound and volume settings in your browser. On a fresh visit, a click or keypress may be required before the browser lets him play sound.
 
 - Scroll over the graph to zoom toward the cursor. Drag empty space or middle-drag anywhere to pan. Drag a tip to edit the object.
 - In 3D, right-drag or Shift-drag empty space to orbit. Drag a tip in the xy plane, or Shift-drag it to change z.
@@ -58,7 +62,7 @@ Use **Expression** in the toolbox to enter a whole expression such as `(2 + 3) �
 
 For addition and subtraction, switch between **Component by component**, **Tip to tail**, and **Parallelogram**. Each method runs its own sequence. The component view decomposes the inputs, shows the arithmetic along each axis, and assembles the resultant. Use **Weighted inner product** with a symmetric positive-definite weight matrix to inspect the transformation and dot product.
 
-Use **?** beside an operation or formula to open its full-page explanation. Change the example values, expand the equation’s steps, or use playback with Professor Lambda. **Return to My Work** brings you back to the original workspace, graph view, and calculation step.
+Use **?** beside an operation or equation and confirm **Open explanation**. Change the example values, expand the equation’s steps, or use playback with Professor Lambda. **Return to My Work** brings you back to the original workspace, graph view, and calculation step.
 
 Calculations preserve exact fractions and supported radical factors. Symbolic scalar results can carry a labeled decimal estimate. Object dimensions are capped at three and powers support whole-number exponents from −100 to 100. General symbolic vector and matrix arithmetic is limited to supported common radical factors. Characteristic and spectral tools cover 2 × 2 matrices. The eigensystem tools require real rational eigenvalues, and the least-squares template requires independent columns.
 

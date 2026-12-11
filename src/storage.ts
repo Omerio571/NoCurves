@@ -124,7 +124,7 @@ export function load(): Saved {
       stage: 0,
       complete: false,
     })),
-    muted: true,
+    muted: false,
   }
 }
 export function save(data: Saved) {

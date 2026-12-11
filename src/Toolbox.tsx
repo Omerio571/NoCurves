@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { formulas } from './formulas.ts'
+import { useId, useState } from 'react'
 import { objectPresets } from './objectPresets.ts'
 import type { ObjectPreset } from './objectPresets.ts'
 import { operations } from './operationDefinitions.ts'
 import type { Operation } from './mathObjects.ts'
 
-const tabs = ['Objects', 'Operations', 'Formulas'] as const
+const tabs = ['Objects', 'Operations'] as const
+const topics = [...new Set(operations.map(({ group }) => group))]
 const presetKeys = Object.keys(objectPresets) as ObjectPreset[]
 const presetSymbols = ['1', 'x', '↗', '▦', 'I', '0⃗', '0']
 
@@ -16,29 +16,11 @@ export function Toolbox({
 }: {
   explain: (id: string) => void
   addObject: (kind: ObjectPreset) => void
-  addEquation: (operation: Operation, formulaId?: string) => void
+  addEquation: (operation: Operation) => void
 }) {
   const [tab, setTab] = useState<(typeof tabs)[number]>('Operations')
   const [topic, setTopic] = useState('All topics')
-  const entries =
-    tab === 'Operations'
-      ? operations.map((operation) => ({
-          id: operation.id,
-          group: operation.group,
-          title: operation.label,
-          symbol: operation.symbol,
-          description: '',
-          insert: () => addEquation(operation.id),
-        }))
-      : formulas.map((formula) => ({
-          id: formula.id,
-          group: formula.topic,
-          title: formula.title,
-          symbol: 'ƒ',
-          description: formula.description,
-          insert: () => addEquation(formula.op, formula.id),
-        }))
-  const topics = [...new Set(entries.map((entry) => entry.group))]
+  const topicId = useId()
   return (
     <section className="panel toolbox">
       <div className="panel-header">
@@ -78,11 +60,11 @@ export function Toolbox({
           </div>
         ) : (
           <>
-            <label className="sr-only" htmlFor="topic">
+            <label className="sr-only" htmlFor={topicId}>
               Toolbox topic
             </label>
             <select
-              id="topic"
+              id={topicId}
               className="topic"
               value={topic}
               onChange={(event) => setTopic(event.target.value)}
@@ -96,27 +78,24 @@ export function Toolbox({
               .map((group) => (
                 <div className="tool-group" key={group}>
                   <h3>{group}</h3>
-                  {entries
+                  {operations
                     .filter((entry) => entry.group === group)
                     .map((entry) => (
                       <div className="tool-with-help" key={entry.id}>
-                        <button className="tool" onClick={entry.insert}>
+                        <button className="tool" onClick={() => addEquation(entry.id)}>
                           <span className="tool-symbol" aria-hidden="true">
                             {entry.symbol}
                           </span>
-                          <span>{entry.title}</span>
+                          <span>{entry.label}</span>
                           <span className="tool-arrow" aria-hidden="true">
                             ↗
                           </span>
-                          {entry.description && <small>{entry.description}</small>}
                         </button>
                         <button
                           type="button"
                           className="formula-help"
-                          aria-label={'Explain ' + entry.title}
-                          onClick={() =>
-                            explain(tab === 'Operations' ? 'operation:' + entry.id : entry.id)
-                          }
+                          aria-label={'Explain ' + entry.label}
+                          onClick={() => explain('operation:' + entry.id)}
                         >
                           ?
                         </button>

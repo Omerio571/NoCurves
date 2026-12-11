@@ -2,11 +2,16 @@
 
 ## Unreleased
 
+- Added confirmation before opening an explanation, kept **Return to My Work** visible, and simplified the toolbox to Objects and Operations.
+
+- Professor Lambda reuses the browser’s audio session when you switch pages and unlocks sound on the first allowed interaction after a reload.
+
 - Replaced the formula pop-up with a full-page, editable workspace for each formula and operation. The return action restores the original session.
 
 - Added a separate Visual Demonstrations area with animated basis changes, matrix composition, and signed determinant area.
 - Expanded shear, rotation, scaling, and reflection demonstrations with selectable steps and distinct solid and dashed grids.
 - Added projection, eigenvector, and change-of-basis demonstrations with a right-angle marker, preserved direction, and alternate coordinates at a fixed endpoint.
+- Added a Matrix Playground for editing a 2 × 2 matrix and dragging a vector while its image, the grid, and the determinant update.
 
 ## 0.2.0 · Custom modules and visual calculations
 

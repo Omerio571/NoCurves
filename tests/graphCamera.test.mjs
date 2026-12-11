@@ -13,13 +13,29 @@ import {
   viewportCenter,
   zoomAt,
 } from '../src/graphCamera.ts'
-import { gridInterval, gridLabel, gridValues, visibleAxis, visiblePlane } from '../src/graphGrid.ts'
+import {
+  mostVisiblePlane,
+  gridInterval,
+  gridLabel,
+  gridValues,
+  visibleAxis,
+  visiblePlane,
+} from '../src/graphGrid.ts'
 import { changedDragCoordinates } from '../src/coordinateSnap.ts'
 import { evaluate } from '../src/evaluation.ts'
 import { makeGraphScene } from '../src/graphScene.ts'
 import { constructionSteps } from '../src/vectorConstruction.ts'
 
 const defaults = cameraSettings.defaultView
+
+test('the 3D grid selects the most face-on coordinate plane as the camera orbits', () => {
+  const grid = (angle, tilt, panX = 0) =>
+    mostVisiblePlane((point) => projectPoint(point, { ...defaults, angle, tilt, panX }, 3))
+  assert.deepEqual(grid(0, 1.3), [0, 1])
+  assert.deepEqual(grid(0, 0.2), [0, 2])
+  assert.deepEqual(grid(Math.PI / 2, 0.2), [1, 2])
+  assert.deepEqual(grid(Math.PI / 2, 0.2, 4000), [1, 2])
+})
 
 test('middle drag always pans and rotation never takes over a left-dragged endpoint', () => {
   for (const dimension of [1, 2, 3]) {

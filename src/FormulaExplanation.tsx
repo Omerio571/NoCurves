@@ -12,7 +12,7 @@ import type { TutorPosition, TutorSize } from './tutorPosition.ts'
 
 type TutorControls = Pick<
   ComponentProps<typeof FloatingTutor>,
-  'muted' | 'volume' | 'onMute' | 'onVolume'
+  'muted' | 'volume' | 'onMute' | 'onVolume' | 'audioReady'
 >
 
 export function FormulaExplanation({
@@ -21,12 +21,14 @@ export function FormulaExplanation({
   openFormula,
   tutor,
   dragPrecision,
+  suspended,
 }: {
   id: string
   close: () => void
   openFormula: (id: string) => void
   tutor: TutorControls
   dragPrecision: DragPrecision
+  suspended: boolean
 }) {
   const entry = formulaExample(id)
   if (!entry)
@@ -45,6 +47,7 @@ export function FormulaExplanation({
       openFormula={openFormula}
       tutor={tutor}
       initialPrecision={dragPrecision}
+      suspended={suspended}
     />
   )
 }
@@ -55,12 +58,14 @@ function FormulaStudio({
   openFormula,
   tutor,
   initialPrecision,
+  suspended,
 }: {
   entry: NonNullable<ReturnType<typeof formulaExample>>
   close: () => void
   openFormula: (id: string) => void
   tutor: TutorControls
   initialPrecision: DragPrecision
+  suspended: boolean
 }) {
   const [workspace, updateWorkspace] = useState(entry.workspace)
   const [selected, setSelected] = useState('r')
@@ -91,8 +96,12 @@ function FormulaStudio({
       ),
     [workspace.equations, result, selected, workspace.construction, replayAll, includeDependencies],
   )
-  const playback = usePlayback(calculation.timeline.length, 0, (index) =>
-    dialogueStepDuration(calculation.timeline[index]?.step.text),
+  const playback = usePlayback(
+    calculation.timeline.length,
+    0,
+    (index) => dialogueStepDuration(calculation.timeline[index]?.step.text),
+    undefined,
+    suspended,
   )
   const step = calculation.timeline[playback.index]?.step
 
@@ -103,7 +112,10 @@ function FormulaStudio({
         if (event.key === 'Escape') close()
       }}
     >
-      <div className="formula-studio-actions">
+      <nav
+        className="formula-studio-actions formula-studio-nav"
+        aria-label="Formula explanation navigation"
+      >
         <button className="secondary" onClick={close}>
           Return to My Work
         </button>
@@ -120,7 +132,7 @@ function FormulaStudio({
         >
           Reset worked example
         </button>
-      </div>
+      </nav>
       <h1 ref={title} tabIndex={-1}>
         {entry.title}
       </h1>
@@ -142,11 +154,12 @@ function FormulaStudio({
         dragPrecision={dragPrecision}
         setDragPrecision={setDragPrecision}
         instructional
+        suspended={suspended}
       />
       <FloatingTutor
         {...tutor}
         dialogue={playback.index === 0 ? entry.note.reason : (step?.text ?? entry.note.reason)}
-        playbackPaused={playback.paused}
+        playbackPaused={playback.paused || suspended}
         speed={playback.speed}
         savedPosition={tutorPosition}
         savedSize={tutorSize}

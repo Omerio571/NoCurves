@@ -2,6 +2,11 @@ import { tutorAudio } from './config/audio.ts'
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
+let tutorVolume = 0
+
+export function isTutorAudioReady() {
+  return context?.state === 'running'
+}
 
 // Call from a pointer or keyboard gesture so browsers can unlock Web Audio.
 export async function unlockTutorAudio() {
@@ -9,6 +14,7 @@ export async function unlockTutorAudio() {
     if (!context) {
       context = new AudioContext()
       output = context.createGain()
+      output.gain.value = tutorVolume * tutorAudio.gain
       const filter = context.createBiquadFilter()
       filter.frequency.value = tutorAudio.filterFrequency
       output.connect(filter).connect(context.destination)
@@ -21,6 +27,7 @@ export async function unlockTutorAudio() {
 }
 
 export function setTutorAudioVolume(volume: number) {
+  tutorVolume = volume
   if (context && output) output.gain.setValueAtTime(volume * tutorAudio.gain, context.currentTime)
 }
 

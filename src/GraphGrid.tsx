@@ -1,13 +1,16 @@
 import { graphStyle } from './config/graph.ts'
 import type { Point } from './graphCamera.ts'
-import { gridInterval, gridLabel, gridValues, visibleAxis, visiblePlane } from './graphGrid.ts'
+import {
+  coordinateAxes,
+  mostVisiblePlane,
+  gridInterval,
+  gridLabel,
+  gridValues,
+  visibleAxis,
+  visiblePlane,
+} from './graphGrid.ts'
 
 const { width, height } = graphStyle
-const axes = [
-  [1, 0, 0],
-  [0, 1, 0],
-  [0, 0, 1],
-]
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 export function GraphGrid({
@@ -24,8 +27,17 @@ export function GraphGrid({
   compareGrids?: boolean
 }) {
   const origin = point([])
+  const planeAxes = dimension === 3 ? mostVisiblePlane(point) : [0, 1]
+  const planeName = planeAxes.map((axis) => 'XYZ'[axis]).join('')
+  const planePoint = ([a = 0, b = 0]: number[]) =>
+    point(
+      coordinateAxes[planeAxes[0]].map(
+        (entry, i) => a * entry + b * coordinateAxes[planeAxes[1]][i],
+      ),
+    )
+  const referenceGrid = reference && dimension === 2
   const originalBounds = compareGrids
-    ? visiblePlane(origin, point([1, 0]), point([0, 1]))
+    ? visiblePlane(origin, planePoint([1, 0]), planePoint([0, 1]))
     : undefined
   const originalInterval =
     originalBounds &&
@@ -42,7 +54,7 @@ export function GraphGrid({
     const { x, y, pixelsPerUnit } = bounds
     const interval =
       originalInterval ?? gridInterval(pixelsPerUnit, Math.max(x[1] - x[0], y[1] - y[0]))
-    const dashed = compareGrids && reference && !transformed
+    const dashed = compareGrids && referenceGrid && !transformed
     const color = compareGrids
       ? dashed
         ? graphStyle.comparisonReferenceGrid
@@ -77,8 +89,9 @@ export function GraphGrid({
     <>
       {dimension > 1 && (
         <g
+          data-grid-plane={planeName}
           opacity={
-            reference
+            referenceGrid
               ? compareGrids
                 ? graphStyle.comparisonReferenceOpacity
                 : graphStyle.referenceOpacity
@@ -87,10 +100,10 @@ export function GraphGrid({
                 : graphStyle.activeOpacity
           }
         >
-          {plane(point)}
+          {plane(planePoint)}
         </g>
       )}
-      {transformedPoint && dimension > 1 && (
+      {transformedPoint && dimension === 2 && (
         <g
           data-transformed-grid
           opacity={compareGrids ? graphStyle.comparisonActiveOpacity : graphStyle.activeOpacity}
@@ -98,7 +111,7 @@ export function GraphGrid({
           {plane(transformedPoint, true)}
         </g>
       )}
-      {axes.slice(0, dimension).map((axis, i) => {
+      {coordinateAxes.slice(0, dimension).map((axis, i) => {
         const tip = point(axis)
         const range = visibleAxis(origin, tip)
         const scale = Math.hypot(tip[0] - origin[0], tip[1] - origin[1])

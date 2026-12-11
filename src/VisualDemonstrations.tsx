@@ -11,6 +11,7 @@ import {
   visualDemonstrations,
 } from './visualDemonstrations.ts'
 import type { DemonstrationFrame } from './visualDemonstrations.ts'
+import { MatrixPlayground } from './MatrixPlayground.tsx'
 
 function StepExplanation({ frame }: { frame: DemonstrationFrame }) {
   const { matrix } = frame
@@ -154,32 +155,49 @@ function Demonstration({ index, graphOnly }: { index: number; graphOnly: boolean
 export function VisualDemonstrations({ close }: { close: () => void }) {
   const [index, setIndex] = useState(0)
   const [graphOnly, setGraphOnly] = useState(true)
+  const [playground, setPlayground] = useState(false)
   return (
     <main className="visual-demonstrations">
       <button className="secondary" onClick={close}>
         Back to Main Menu
       </button>
-      <h1>Visual Demonstrations</h1>
-      <div className="visual-demonstration-picker">
-        <label>
-          Demonstration
-          <select value={index} onChange={(event) => setIndex(Number(event.target.value))}>
-            {visualDemonstrations.map(({ title }, i) => (
-              <option key={title} value={i}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className="secondary"
-          aria-pressed={graphOnly}
-          onClick={() => setGraphOnly(!graphOnly)}
-        >
-          Graph only
-        </button>
-      </div>
-      <Demonstration key={index} index={index} graphOnly={graphOnly} />
+      <h1>{playground ? 'Matrix Playground' : 'Visual Demonstrations'}</h1>
+      {playground ? (
+        <>
+          <p>
+            <button className="secondary" onClick={() => setPlayground(false)}>
+              Back to demonstrations
+            </button>
+          </p>
+          <MatrixPlayground />
+        </>
+      ) : (
+        <>
+          <div className="visual-demonstration-picker">
+            <label>
+              Demonstration
+              <select value={index} onChange={(event) => setIndex(Number(event.target.value))}>
+                {visualDemonstrations.map(({ title }, i) => (
+                  <option key={title} value={i}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="secondary"
+              aria-pressed={graphOnly}
+              onClick={() => setGraphOnly(!graphOnly)}
+            >
+              Graph only
+            </button>
+            <button className="secondary" onClick={() => setPlayground(true)}>
+              Try a matrix
+            </button>
+          </div>
+          <Demonstration key={index} index={index} graphOnly={graphOnly} />
+        </>
+      )}
     </main>
   )
 }

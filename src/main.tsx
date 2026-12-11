@@ -16,6 +16,7 @@ import { VideoCard } from './VideoCard.tsx'
 import { emptyHomework, recordHomeworkAttempt, sectionCompletion } from './homework/completion.ts'
 import { vectorAdditionQuestions } from './homework/vectorAddition.ts'
 import { FormulaExplanation } from './FormulaExplanation.tsx'
+import { FormulaConfirmation } from './FormulaConfirmation.tsx'
 import { Homework } from './homework/Homework.tsx'
 import { equivalentAnswer, grade, gradeWorkspaceValue } from './homework/validation.ts'
 import { QuestionPanel } from './homework/QuestionPanel.tsx'
@@ -35,6 +36,7 @@ import { CustomModules } from './CustomModules.tsx'
 import { SandboxWorkspaces } from './SandboxWorkspaces.tsx'
 import { findEducationSection, getSectionQuestions } from './education.ts'
 import { playTutorSyllable, setTutorAudioVolume, unlockTutorAudio } from './tutorSound.ts'
+import { useTutorAudio } from './useTutorAudio.ts'
 import './style.css'
 import './homework/homework.css'
 
@@ -146,6 +148,8 @@ function App() {
   const [answers, setAnswers] = useState<string[]>([])
   const [feedback, setFeedback] = useState('')
   const [formulaHelp, setFormulaHelp] = useState<string>()
+  const [pendingFormula, setPendingFormula] = useState<string>()
+  const formulaOverlay = Boolean(formulaHelp || pendingFormula)
   const formulaReturn = useRef<{ focus: Element | null; x: number; y: number }>(undefined)
   const [hint, setHint] = useState(false)
   const [tutorMinimized, setTutorMinimized] = useState(false)
@@ -186,15 +190,22 @@ function App() {
           dialogueStepDuration(guidedDemo.frames[index]?.step.text)
       : undefined,
     work?.calculation?.playback,
-    Boolean(formulaHelp),
+    formulaOverlay,
   )
   const { seek, manual } = playback
   const frame = timeline[playback.index]
   const step = frame?.step
+  const tutorVolume = data.volume ?? tutorAudio.defaultVolume
+  const audioReady = useTutorAudio(data.muted, tutorVolume)
   const tutor = {
     muted: data.muted,
-    volume: data.volume ?? tutorAudio.defaultVolume,
-    onMute: () => setData((current) => ({ ...current, muted: !current.muted })),
+    volume: tutorVolume,
+    audioReady,
+    onMute: () => {
+      setTutorAudioVolume(data.muted ? tutorVolume : 0)
+      if (data.muted) void unlockTutorAudio()
+      setData((current) => ({ ...current, muted: !current.muted }))
+    },
     onVolume: (volume: number) => setData((current) => ({ ...current, volume })),
   }
   const tutorDialogue = inLesson
@@ -398,7 +409,11 @@ function App() {
         x: window.scrollX,
         y: window.scrollY,
       }
-    setFormulaHelp(id)
+    setPendingFormula(id)
+  }
+  function cancelFormula() {
+    if (!formulaHelp) formulaReturn.current = undefined
+    setPendingFormula(undefined)
   }
   function closeFormula() {
     const previous = formulaReturn.current
@@ -800,7 +815,7 @@ function App() {
               guidedDemo={Boolean(guidedDemo)}
               instructional={inLesson || Boolean(guidedDemo) || playback.inspecting}
               guideCamera={inLesson && stage === 1}
-              suspended={Boolean(formulaHelp)}
+              suspended={formulaOverlay}
             />
           </main>
         )}
@@ -808,7 +823,7 @@ function App() {
           <FloatingTutor
             {...tutor}
             dialogue={tutorDialogue}
-            playbackPaused={Boolean(formulaHelp) || (Boolean(guidedDemo) && playback.paused)}
+            playbackPaused={formulaOverlay || (Boolean(guidedDemo) && playback.paused)}
             speed={guidedDemo ? playback.speed : 1}
             savedPosition={data.tutorPosition}
             savedSize={data.tutorSize}
@@ -848,6 +863,16 @@ function App() {
           openFormula={openFormula}
           tutor={tutor}
           dragPrecision={readDragPrecision(data.dragPrecision)}
+          suspended={Boolean(pendingFormula)}
+        />
+      )}
+      {pendingFormula && (
+        <FormulaConfirmation
+          cancel={cancelFormula}
+          confirm={() => {
+            setFormulaHelp(pendingFormula)
+            setPendingFormula(undefined)
+          }}
         />
       )}
     </>
