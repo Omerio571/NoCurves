@@ -1,0 +1,389 @@
+import { useId } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { formulas } from './formulas.ts'
+import { operations } from './math.ts'
+import { graphStyle } from './config/graph.ts'
+import type { Equation, ExactDisplay, Fraction, Kind, ObjectEntry, Value } from './math.ts'
+
+export function Matrix({
+  children,
+  columns,
+  className = '',
+}: {
+  children: ReactNode
+  columns: number
+  className?: string
+}) {
+  return (
+    <div
+      className={'matrix ' + className}
+      style={{ gridTemplateColumns: 'repeat(' + columns + ',minmax(0,1fr))' }}
+    >
+      {children}
+    </div>
+  )
+}
+
+export function ReadValue({
+  cells,
+  scalar,
+  active,
+  exact,
+  reference,
+  highlight = 1,
+}: {
+  cells: Fraction[][]
+  scalar?: boolean
+  active?: number[]
+  exact?: ExactDisplay
+  reference?: boolean
+  highlight?: number
+}) {
+  const opacity = reference ? graphStyle.referenceOpacity : graphStyle.activeOpacity
+  if (exact?.type === 'expression')
+    return (
+      <span className="result-scalar" style={{ opacity }}>
+        {exact.text}
+        {exact.approximation && <small> ≈ {exact.approximation}</small>}
+      </span>
+    )
+  if (exact?.type === 'root')
+    return (
+      <span className="result-scalar" style={{ opacity }}>
+        √({exact.radicand.toString()})
+      </span>
+    )
+  const render = (value: Fraction) =>
+    value.d === 1n ? (
+      value.toString()
+    ) : (
+      <span className="fraction" aria-label={value.toString()}>
+        <span>{String(value.n)}</span>
+        <span>{String(value.d)}</span>
+      </span>
+    )
+  if (scalar)
+    return (
+      <span className="result-scalar" style={{ opacity }}>
+        {render(cells[0][0])}
+        {exact?.type === 'root-denominator' && ' / √(' + exact.radicand + ')'}
+      </span>
+    )
+  return (
+    <>
+      {exact?.type === 'root-denominator' && (
+        <span className="formula" style={{ opacity }}>
+          1/√({exact.radicand.toString()}) ×
+        </span>
+      )}
+      <Matrix columns={cells[0].length} className="read-value">
+        {cells.flatMap((row, i) =>
+          row.map((value, j) => (
+            <span
+              className={active?.includes(i) ? 'highlight' : ''}
+              style={
+                {
+                  '--highlight-progress': highlight,
+                  opacity: active?.includes(i) ? graphStyle.activeOpacity : opacity,
+                } as CSSProperties
+              }
+              key={i + ',' + j}
+            >
+              {render(value)}
+            </span>
+          )),
+        )}
+      </Matrix>
+    </>
+  )
+}
+
+export function ObjectCard({
+  object,
+  given,
+  color,
+  error,
+  activeComponent,
+  reference,
+  update,
+  remove,
+}: {
+  object: ObjectEntry
+  given?: boolean
+  color: string
+  error?: string
+  activeComponent?: number
+  reference?: boolean
+  update: (object: ObjectEntry) => void
+  remove: () => void
+}) {
+  const rows = object.cells.length
+  const columns = object.cells[0].length
+  function resize(r: number, c: number) {
+    update({
+      ...object,
+      cells: Array.from({ length: r }, (_, i) =>
+        Array.from(
+          { length: c },
+          (_, j) => object.cells[i]?.[j] ?? (object.preset === 'identity' && i === j ? '1' : '0'),
+        ),
+      ),
+    })
+  }
+  const fields = object.cells.flatMap((row, i) =>
+    row.map((value, j) => (
+      <input
+        key={i + ',' + j}
+        aria-label={object.name + ' row ' + (i + 1) + ' column ' + (j + 1)}
+        spellCheck={false}
+        value={value}
+        className={activeComponent === i ? 'active-component' : undefined}
+        style={
+          reference && activeComponent !== i ? { opacity: graphStyle.referenceOpacity } : undefined
+        }
+        onChange={(event) =>
+          update({
+            ...object,
+            cells: object.cells.map((line, r) =>
+              line.map((cell, c) => (r === i && c === j ? event.target.value : cell)),
+            ),
+          })
+        }
+      />
+    )),
+  )
+  return (
+    <div className="object-card" style={{ borderLeftColor: color }}>
+      <div className="object-top">
+        {given && <span className="kind given-object">Given</span>}
+        <span className="kind">{object.preset === 'variable' ? 'Variable' : object.kind}</span>
+        <button type="button" aria-label={'Remove ' + object.name} onClick={remove}>
+          ×
+        </button>
+      </div>
+      <div className="object-expression">
+        <input
+          className="math-name"
+          style={{ color }}
+          aria-label="Object name"
+          value={object.name}
+          spellCheck={false}
+          onChange={(event) => update({ ...object, name: event.target.value })}
+        />
+        <span className="equals">=</span>
+        {object.kind === 'scalar' ? (
+          <div className="scalar-field">{fields}</div>
+        ) : (
+          <Matrix columns={columns}>{fields}</Matrix>
+        )}
+      </div>
+      {object.kind !== 'scalar' && (
+        <div className="dimensions">
+          <label>
+            {object.kind === 'vector' ? 'Dimensions' : 'Rows'}{' '}
+            <select value={rows} onChange={(event) => resize(Number(event.target.value), columns)}>
+              {[1, 2, 3].map((size) => (
+                <option key={size}>{size}</option>
+              ))}
+            </select>
+          </label>
+          {object.kind === 'matrix' && (
+            <label>
+              Columns{' '}
+              <select
+                value={columns}
+                onChange={(event) => resize(rows, Number(event.target.value))}
+              >
+                {[1, 2, 3].map((size) => (
+                  <option key={size}>{size}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {error && (
+        <p className="error" role="status">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function EquationCard({
+  equation,
+  explain,
+  values,
+  selected,
+  visible,
+  error,
+  select,
+  update,
+  remove,
+}: {
+  explain?: (id: string) => void
+  equation: Equation
+  values: Map<string, Value>
+  selected: boolean
+  visible: boolean
+  error?: string
+  select: () => void
+  update: (equation: Equation) => void
+  remove: () => void
+}) {
+  const operation = operations.find((item) => item.id === equation.op)!
+  const formula = formulas.find((item) => item.id === equation.formulaId)
+  const helpFormula = formula ?? formulas.find((item) => item.op === equation.op)
+  const help = helpFormula && explain && (
+    <button
+      type="button"
+      className="formula-help"
+      aria-label={'Explain ' + helpFormula.title}
+      onClick={() => explain(helpFormula.id)}
+    >
+      ?
+    </button>
+  )
+  const inputs = formula?.inputs ?? operation.inputs
+  const functions: Partial<Record<Equation['op'], string>> = {
+    determinant: 'det',
+    ref: 'ref',
+    rref: 'rref',
+    eigenvalues: 'spec',
+    eigenvectors: 'eigvec',
+    diagonalize: 'diag',
+    normalize: 'unit',
+    distance: 'd',
+    angle: '∠',
+    characteristic: 'p',
+    rankNullity: 'rank/nullity',
+    changeBasis: 'coordinates',
+    gramSchmidt: 'GS',
+    leastSquares: 'fit',
+    weightedDot: 'weighted inner product',
+  }
+  const functionName = functions[operation.id]
+  const listId = useId()
+  const result = values.get(equation.name)
+  function operand(key: 'a' | 'b' | 'c', kinds: Kind[]) {
+    const options = [...values].filter(
+      ([name, value]) => name !== equation.name && kinds.includes(value.kind),
+    )
+    const expression = operation.id === 'expression'
+    const prompt = expression
+      ? '(2 + 3) × v'
+      : kinds.includes('scalar')
+        ? 'Value or name'
+        : kinds.join(' or ')
+    return (
+      <>
+        <input
+          list={listId + key}
+          aria-label={
+            expression
+              ? 'Mathematical expression'
+              : key === 'a'
+                ? 'First operand'
+                : key === 'b'
+                  ? 'Second operand'
+                  : 'Weight matrix'
+          }
+          className={'operand' + (expression ? ' operand-expression' : '')}
+          value={equation[key] ?? ''}
+          placeholder={prompt}
+          spellCheck={false}
+          onChange={(event) => update({ ...equation, [key]: event.target.value })}
+        />
+        <datalist id={listId + key}>
+          {options.map(([name]) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      </>
+    )
+  }
+  return (
+    <div className={'equation-card ' + (selected ? 'selected' : '')}>
+      <div className="object-top">
+        <button className="equation-select" onClick={select} aria-pressed={selected}>
+          {formula?.title ?? operation.label}
+        </button>
+        {!formula && help}
+        <button aria-label={'Remove equation ' + equation.name} onClick={remove}>
+          ×
+        </button>
+      </div>
+      {formula && (
+        <div className="formula-guide">
+          <span className="formula">
+            {formula.notation}{' '}
+            {explain && (
+              <button
+                type="button"
+                className="formula-help"
+                aria-label={'Explain ' + formula.title}
+                onClick={() => explain(formula.id)}
+              >
+                ?
+              </button>
+            )}
+          </span>
+          <small>{formula.description}</small>
+        </div>
+      )}
+      <div className="object-expression equation-expression">
+        <input
+          className="math-name"
+          aria-label="Result name"
+          value={equation.name}
+          onChange={(event) => update({ ...equation, name: event.target.value })}
+        />
+        <span className="equals">=</span>
+        {functionName && <span>{functionName}(</span>}
+        {operation.id === 'project' && <span>proj</span>}
+        {operation.id === 'magnitude' && <span>‖</span>}
+        {operation.id === 'squareRoot' && <span>√(</span>}
+        {operand('a', inputs[0])}
+        {inputs.length >= 2 && (
+          <>
+            <span>
+              {functionName ? ',' : operation.id === 'project' ? 'onto' : operation.symbol}
+            </span>
+            {operand('b', inputs[1])}
+          </>
+        )}
+        {inputs[2] && (
+          <>
+            <span>,</span>
+            {operand('c', inputs[2])}
+          </>
+        )}
+        {functionName || operation.id === 'squareRoot' ? (
+          <span>)</span>
+        ) : operation.id === 'magnitude' ? (
+          <span>‖</span>
+        ) : (
+          operation.id === 'transpose' && <span>ᵀ</span>
+        )}
+      </div>
+      {error ? (
+        <p className="error" role="status">
+          {error}
+        </p>
+      ) : (
+        visible &&
+        result && (
+          <div className="equation-result">
+            <span>=</span>
+            <ReadValue
+              cells={result.cells}
+              exact={result.exact}
+              scalar={result.kind === 'scalar'}
+            />
+          </div>
+        )
+      )}
+    </div>
+  )
+}

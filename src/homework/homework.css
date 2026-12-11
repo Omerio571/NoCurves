@@ -1,0 +1,330 @@
+.homework-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 2fr);
+  gap: var(--panel-gap);
+  align-items: start;
+}
+.homework-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.question-filters,
+.homework-question-body,
+.homework-editor-body {
+  padding: var(--panel-padding);
+}
+.question-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.homework label:not(.tutor-controls label) {
+  font-size: 12px;
+  font-weight: 600;
+}
+.question-filters label,
+.homework-editor label:not(.check-label),
+.answer-dimensions label {
+  display: grid;
+  gap: 4px;
+}
+.homework select,
+.homework-editor input:not([type='checkbox']),
+.homework-editor textarea,
+.answer-input input {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #fffef9;
+  padding: 5px 7px;
+}
+.homework-editor textarea {
+  width: 100%;
+  resize: vertical;
+}
+.question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 560px;
+  overflow: auto;
+}
+.question-list li + li {
+  border-top: 1px solid var(--rule);
+}
+.question-list button {
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.question-list button[aria-current] {
+  background: #eef1df;
+  border-left: 3px solid #809e33;
+  padding-left: 9px;
+}
+.question-list small,
+.homework .panel-header > span,
+.answer-input small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.homework-question h3 {
+  font-size: clamp(16px, 2vw, 22px);
+  margin: 8px 0 14px;
+}
+.question-actions {
+  margin-bottom: 14px;
+}
+.homework-solve,
+.homework-editor-body {
+  display: grid;
+  gap: 12px;
+}
+.homework-solve p {
+  font-size: 13px;
+  margin: 0;
+}
+.answer-input {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+}
+.answer-input input {
+  font: 16px var(--math);
+  max-width: 100%;
+  text-align: center;
+}
+.answer-matrix {
+  padding: 3px 7px;
+  max-width: 100%;
+}
+.answer-dimensions,
+.set-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.set-fields {
+  font: 20px var(--math);
+}
+.solve-choices {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.solve-choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.solve-choices input {
+  accent-color: #809e33;
+}
+.question-management {
+  border-top: 1px solid var(--rule);
+  margin-top: 16px;
+  padding-top: 10px;
+}
+.homework-notice {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.question-browser .homework-notice {
+  padding: 0 12px;
+}
+.homework-form-row,
+.homework-equation-fields,
+.homework-choice-edit,
+.homework-objects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.homework-form-row > *,
+.homework-equation-fields > *,
+.homework-choice-edit > * {
+  flex: 1 1 135px;
+}
+.homework-objects {
+  align-items: flex-start;
+}
+.homework-objects > * {
+  min-width: min(190px, 100%);
+}
+.homework-editor-section {
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 10px;
+}
+.homework-editor-section summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+}
+.homework-editor-section > :not(summary) {
+  margin-top: 9px;
+}
+.homework-editor-section p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.check-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.homework-step-edit,
+.homework-equation-fields,
+.homework-choice-edit {
+  background: #fafaf4;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 8px;
+}
+.homework-step-edit {
+  display: grid;
+  gap: 8px;
+}
+.cue-highlight {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 1px solid var(--rule);
+  margin: 0;
+}
+.solution-demo {
+  display: grid;
+  gap: 8px;
+}
+.solution-demo .tutor-panel {
+  margin-top: 0;
+}
+.solution-demo .calculation {
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.solution-demo .step-detail p:empty {
+  display: none;
+}
+.demo-givens {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.demo-given {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+.demo-given.selected {
+  background: #eef1df;
+  border-color: #a8b67f;
+}
+@media (max-width: 725px) {
+  .homework-layout {
+    grid-template-columns: 1fr;
+  }
+  .question-list {
+    max-height: 205px;
+  }
+  .homework .heading {
+    flex-wrap: wrap;
+  }
+}
+
+:root {
+  --completion-green: #266a43;
+  --mastery-red: #a12628;
+  --mastery-glow: #de606b55;
+}
+.section-completion {
+  padding: 4px 8px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.section-completion.completed {
+  color: var(--completion-green);
+  background: #e4f3e5;
+}
+.section-completion.mastered {
+  color: var(--mastery-red);
+  background: #fff0ef;
+  box-shadow: 0 0 12px var(--mastery-glow);
+}
+.deadly-question {
+  margin-top: 8px;
+  color: var(--mastery-red);
+  background: #fff1ee;
+  border-left: 3px solid var(--mastery-red);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .section-completion.mastered {
+    animation: mastery 0.6s ease-out;
+  }
+  @keyframes mastery {
+    from {
+      box-shadow: 0 0 25px var(--mastery-glow);
+    }
+  }
+}
+
+.homework-studio {
+  display: grid;
+  gap: var(--panel-gap);
+}
+
+.homework-work-fields {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+}
+
+.homework-work-fields:not(.workspace-body) {
+  padding: 0;
+}
+
+.homework-work-panel .homework-question-body {
+  display: grid;
+  gap: 8px;
+}
+
+.homework-work-panel h3,
+.homework-work-panel .section-label {
+  margin: 0;
+}
+
+.homework-work-panel .solve-choices,
+.homework-givens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.homework-givens .formula,
+.given-object {
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.homework-answer-source select {
+  max-width: 100%;
+}

@@ -1,0 +1,107 @@
+import { Fraction, one } from './arithmetic.ts'
+import { determinant, reduceRows } from './matrixAlgorithms.ts'
+import type { Step, Value } from './mathObjects.ts'
+import { dotProduct as dot } from './vectorOperations.ts'
+
+export function matrixApplication(
+  op: 'characteristic' | 'rankNullity' | 'changeBasis' | 'leastSquares' | 'gramSchmidt',
+  x: Fraction[][],
+  y: Fraction[][],
+  steps: Step[],
+) {
+  const start = (text: string) => steps.push({ text, stage: 'inputs' })
+  const finish = (value: Value, explanation: string) => ({ value, explanation })
+  if (op === 'characteristic') {
+    if (x.length !== 2 || x[0].length !== 2)
+      throw Error('This characteristic equation template requires a 2 × 2 matrix.')
+    const trace = x[0][0].add(x[1][1])
+    const det = determinant(x)
+    start('Compute the trace and determinant.')
+    steps.push({
+      text: 'Use the characteristic polynomial det(λI − A).',
+      formula: 'λ² − (' + trace + ')λ + (' + det + ') = 0',
+    })
+    return finish(
+      { kind: 'matrix', cells: [[one, trace.neg(), det]] },
+      'These are the coefficients in descending powers of λ.',
+    )
+  }
+  if (op === 'rankNullity') {
+    const { rank, steps: reduction } = reduceRows(x, x[0].length, false)
+    start('Find a pivot in each independent row.')
+    steps.push(...reduction)
+    const nullity = x[0].length - rank
+    steps.push({
+      text: 'Subtract the number of pivots from the number of columns.',
+      formula: x[0].length + ' − ' + rank + ' = ' + nullity,
+    })
+    return finish(
+      { kind: 'matrix', cells: [[new Fraction(BigInt(rank)), new Fraction(BigInt(nullity))]] },
+      'Read rank first and nullity second.',
+    )
+  }
+  if (op === 'changeBasis' || op === 'leastSquares') {
+    if (x.length !== y.length)
+      throw Error('The vector needs one component for each row of the matrix.')
+    const leastSquares = op === 'leastSquares'
+    if (!leastSquares && x.length !== x[0].length)
+      throw Error('A change-of-basis matrix must be square.')
+    const columns = x[0].map((_, j) => x.map((row) => row[j]))
+    const augmented = leastSquares
+      ? columns.map((column) => [
+          ...columns.map((other) => dot(column, other)),
+          dot(
+            column,
+            y.map((row) => row[0]),
+          ),
+        ])
+      : x.map((row, i) => [...row, y[i][0]])
+    const size = x[0].length
+    steps.push({
+      text: leastSquares
+        ? 'Form the normal equations AᵀA x̂ = Aᵀb.'
+        : 'Write P c = v as an augmented system.',
+      cells: augmented,
+      stage: 'inputs',
+    })
+    const reduction = reduceRows(augmented, size)
+    if (reduction.rank < size)
+      throw Error(
+        leastSquares
+          ? 'The columns are dependent. This system has no unique least-squares solution.'
+          : 'The columns are dependent and do not form a basis.',
+      )
+    steps.push(...reduction.steps)
+    return finish(
+      { kind: 'vector', cells: reduction.cells.map((row) => [row[size]]) },
+      leastSquares
+        ? 'Read the least-squares solution from the last column.'
+        : 'Read the coordinates in the new basis.',
+    )
+  }
+  {
+    const basis: Fraction[][] = []
+    const columns = x[0].map((_, j) => x.map((row) => row[j]))
+    start('Take the original columns in order.')
+    columns.forEach((column, index) => {
+      const orthogonal = basis.reduce((remaining, direction) => {
+        const factor = dot(column, direction).div(dot(direction, direction))
+        return remaining.map((value, i) => value.sub(factor.mul(direction[i])))
+      }, column)
+      const independent = orthogonal.some((entry) => entry.n)
+      steps.push({
+        text: independent
+          ? 'Remove the previous projections from column ' + (index + 1) + '.'
+          : 'Column ' + (index + 1) + ' is dependent and contributes no new direction.',
+        cells: orthogonal.map((value) => [value]),
+      })
+      if (independent) basis.push(orthogonal)
+    })
+    if (basis.length === 0)
+      throw Error('Only the zero vector is spanned. The orthogonal basis is empty.')
+    return finish(
+      { kind: 'matrix', cells: x.map((_, i) => basis.map((column) => column[i])) },
+      'The remaining columns form an orthogonal basis.',
+    )
+  }
+}

@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { calculate, evaluate, operations, parseCell } from '../src/math.ts'
+import { formulas } from '../src/formulas.ts'
+
+const vector = (...values) => ({
+  kind: 'vector',
+  cells: values.map((value) => [parseCell(String(value))]),
+})
+const matrix = (...rows) => ({
+  kind: 'matrix',
+  cells: rows.map((row) => row.map((value) => parseCell(String(value)))),
+})
+const scalar = (value) => ({ kind: 'scalar', cells: [[parseCell(String(value))]] })
+const cells = (value) => value.cells.map((row) => row.map(String))
+const output = (op, a, b) => cells(calculate(op, a, b).value)
+const dimensions = [1, 2, 3]
+
+test('all scalar, vector and matrix multiplication combinations use explicit operand rules', () => {
+  const values = [scalar('-1/2'), vector(1, -2), matrix([1, 2], [0, -1])]
+  assert.deepEqual(output('multiply', values[0], scalar('0.5')), [['-1/4']])
+  for (const [value, expected] of [
+    [values[1], [['-1/2'], ['1']]],
+    [
+      values[2],
+      [
+        ['-1/2', '-1'],
+        ['0', '1/2'],
+      ],
+    ],
+  ]) {
+    assert.deepEqual(output('multiply', values[0], value), expected)
+    assert.deepEqual(output('multiply', value, values[0]), expected)
+  }
+  assert.deepEqual(output('multiply', values[2], values[1]), [['-3'], ['2']])
+  assert.deepEqual(output('multiply', values[2], values[2]), [
+    ['1', '0'],
+    ['0', '1'],
+  ])
+  assert.throws(
+    () => calculate('multiply', values[1], values[1]),
+    /Dot product.*Cross product.*Entrywise/,
+  )
+  assert.throws(() => calculate('multiply', values[1], values[2]), /row matrix/)
+  assert.throws(() => calculate('divide', values[1], scalar(0)), /division by zero/i)
+  assert.deepEqual(output('divide', values[2], scalar('-1/2')), [
+    ['-2', '-4'],
+    ['0', '2'],
+  ])
+  assert.deepEqual(output('hadamard', values[1], values[1]), [['1'], ['4']])
+})
+
+test('rational arithmetic parses groupings, unary priority, powers, roots and division', () => {
+  for (const [input, expected] of [
+    ['-2^2', '-4'],
+    ['(-2)^2', '4'],
+    ['2^3^2', '512'],
+    ['(2/3)^-2', '9/4'],
+    ['√(9/16)', '3/4'],
+    ['sqrt(16) + 0.25', '17/4'],
+    ['2³ ÷ 4', '2'],
+    ['1−2.5', '-3/2'],
+  ])
+    assert.equal(String(parseCell(input)), expected, input)
+  assert.throws(() => parseCell('0^-1'), /zero/i)
+  assert.throws(() => parseCell('√(-1)'), /negative/)
+  assert.throws(() => parseCell('1/(2−2)'), /division by zero/i)
+  assert.deepEqual(output('power', matrix([1, 1], [0, 1]), scalar(3)), [
+    ['1', '3'],
+    ['0', '1'],
+  ])
+  assert.deepEqual(output('power', matrix([1, 1], [0, 1]), scalar(-2)), [
+    ['1', '-2'],
+    ['0', '1'],
+  ])
+  assert.deepEqual(output('power', matrix([0, 0], [0, 0]), scalar(0)), [
+    ['1', '0'],
+    ['0', '1'],
+  ])
+  assert.throws(() => calculate('power', matrix([0, 0], [0, 0]), scalar(-1)), /singular/)
+})
+
+test('equal and unequal vector dimensions and every rectangular product shape', () => {
+  for (const rows of dimensions) {
+    const ones = vector(...Array(rows).fill(1))
+    const negative = vector(...Array(rows).fill(-1))
+    assert.deepEqual(
+      output('add', ones, negative),
+      Array.from({ length: rows }, () => ['0']),
+    )
+    assert.deepEqual(output('dot', ones, negative), [[String(-rows)]])
+    assert.deepEqual(
+      output('project', ones, negative),
+      Array.from({ length: rows }, () => ['1']),
+    )
+    for (const inner of dimensions) {
+      const a = matrix(...Array.from({ length: rows }, () => Array(inner).fill(1)))
+      assert.deepEqual(
+        output('transpose', a),
+        Array.from({ length: inner }, () => Array(rows).fill('1')),
+      )
+      assert.deepEqual(
+        output('multiply', a, vector(...Array(inner).fill(-1))),
+        Array.from({ length: rows }, () => [String(-inner)]),
+      )
+      assert.deepEqual(
+        output('add', a, a),
+        Array.from({ length: rows }, () => Array(inner).fill('2')),
+      )
+      assert.deepEqual(
+        output('hadamard', a, a),
+        Array.from({ length: rows }, () => Array(inner).fill('1')),
+      )
+      if (rows !== inner) {
+        assert.throws(() => calculate('add', ones, vector(...Array(inner).fill(1))), /components/)
+        assert.throws(() => calculate('multiply', a, ones), /one column/i)
+        assert.throws(() => calculate('determinant', a), /square/i)
+      }
+      for (const cols of dimensions) {
+        const b = matrix(...Array.from({ length: inner }, () => Array(cols).fill(-2)))
+        assert.deepEqual(
+          output('multiply', a, b),
+          Array.from({ length: rows }, () => Array(cols).fill(String(-2 * inner))),
+        )
+      }
+    }
+  }
+})
+
+test('whole expressions and operand literals share dependency tracking and isolate invalid equations', () => {
+  const run = (a) =>
+    evaluate(
+      [
+        { id: 'a', name: 'a', kind: 'scalar', cells: [[a]] },
+        { id: 'b', name: 'b', kind: 'scalar', cells: [['2']] },
+      ],
+      [
+        { name: 'c', op: 'multiply', a: 'a', b: 'b' },
+        { name: 'd', op: 'add', a: 'c', b: '3' },
+        { name: 'w', op: 'expression', a: 'd × (2,4)', b: '' },
+        { name: 'K', op: 'multiply', a: '[1,2;3,4]', b: '(3,1)' },
+        { name: 'L', op: 'expression', a: '[[1,2],[3,4]] × (1,2)', b: '' },
+        { name: 'root', op: 'expression', a: '√(2) × √(2)', b: '' },
+        { name: 'bad', op: 'divide', a: 'w', b: '0' },
+        { name: 'cycleA', op: 'expression', a: 'cycleB+1', b: '' },
+        { name: 'cycleB', op: 'expression', a: 'cycleA+1', b: '' },
+        { name: 'missing', op: 'expression', a: 'd + mystery', b: '' },
+      ],
+    )
+  const first = run('5')
+  assert.deepEqual(cells(first.values.get('w')), [['26'], ['52']])
+  assert.deepEqual(cells(run('2').values.get('w')), [['14'], ['28']])
+  assert.deepEqual(cells(first.values.get('K')), [['5'], ['13']])
+  assert.deepEqual(cells(first.values.get('L')), [['5'], ['11']])
+  assert.deepEqual(cells(first.values.get('root')), [['2']])
+  assert.match(first.errors.get('bad'), /zero/i)
+  assert.match(first.errors.get('cycleA'), /circle/)
+  assert.match(first.errors.get('missing'), /mystery/)
+  assert.equal(
+    first.calculations.get('root').steps.filter((step) => step.stage === 'result').length,
+    1,
+  )
+})
+
+test('every toolbox operation and formula has a working evaluator entry point', () => {
+  const a = matrix([2, 0], [0, 1]),
+    b = matrix([1, 0], [0, 1]),
+    u = vector(2, 3),
+    v = vector(1, 0)
+  const samples = {
+    expression: [u],
+    weightedDot: [u, v, a],
+    add: [u, v],
+    subtract: [u, v],
+    scale: [scalar(2), u],
+    multiply: [a, b],
+    divide: [u, scalar(2)],
+    power: [a, scalar(2)],
+    squareRoot: [scalar(4)],
+    hadamard: [u, v],
+    dot: [u, v],
+    project: [u, v],
+    cross: [vector(1, 0, 0), vector(0, 1, 0)],
+    magnitude: [u],
+    normalize: [u],
+    distance: [u, v],
+    angle: [u, v],
+    transpose: [a],
+    determinant: [a],
+    ref: [a],
+    rref: [a],
+    inverse: [a],
+    rankNullity: [a],
+    changeBasis: [a, u],
+    gramSchmidt: [a],
+    leastSquares: [a, u],
+    characteristic: [a],
+    eigenvalues: [a],
+    eigenvectors: [a],
+    diagonalize: [a],
+  }
+  for (const operation of operations) {
+    assert.ok(samples[operation.id], operation.id)
+    const calculation = calculate(operation.id, ...samples[operation.id])
+    assert.equal(calculation.steps.at(-1).stage, 'result', operation.id)
+  }
+  for (const formula of formulas) {
+    const operands = formula.id === 'transform' ? [a, u] : samples[formula.op]
+    const objects = operands.map((value, i) => ({
+      id: String(i),
+      name: 'v' + i,
+      kind: value.kind,
+      cells: cells(value),
+    }))
+    const result = evaluate(objects, [
+      { name: 'result', op: formula.op, formulaId: formula.id, a: 'v0', b: 'v1', c: 'v2' },
+    ])
+    assert.equal(result.errors.size, 0, formula.id)
+    assert.deepEqual(
+      cells(result.values.get('result')),
+      cells(calculate(formula.op, ...operands).value),
+      formula.id,
+    )
+  }
+})

@@ -1,0 +1,86 @@
+.floating-tutor {
+  position: fixed;
+  z-index: 20;
+  width: min(365px, 100vw);
+  max-height: 100dvh;
+  overflow: auto;
+  border: 1px solid #b5bfa7;
+  border-radius: 8px;
+  background: #eef0e4;
+  box-shadow: 0 6px 22px #242a2538;
+}
+
+.floating-tutor-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.floating-tutor-toolbar[hidden] {
+  display: none;
+}
+
+.floating-tutor-toolbar button {
+  padding: 4px 8px;
+}
+
+.tutor-drag-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.tutor-drag-handle:active {
+  cursor: grabbing;
+}
+
+.floating-tutor-body {
+  padding: 10px;
+}
+
+.floating-tutor .tutor-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.floating-tutor.minimized {
+  width: auto;
+}
+
+.minimized .floating-tutor-body {
+  padding: 0;
+}
+
+.minimized .tutor-copy {
+  display: none;
+}
+
+.minimized .portrait {
+  min-width: 46px;
+  height: 46px;
+  border: 0;
+}
+
+.minimized .portrait canvas {
+  width: 36px;
+  height: 38px;
+}
+
+.restore-tutor {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.restore-tutor:focus-visible {
+  outline-offset: -3px;
+}
+
+.restore-tutor {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  height: 100%;
+}

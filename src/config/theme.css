@@ -1,0 +1,16 @@
+:root {
+  --ink: #242820;
+  --muted: #62695e;
+  --rule: #dcdfd3;
+  --paper: #fffef9;
+  --acid: #d6ed67;
+  --background: #f3f2eb;
+  --topbar: #20241c;
+  --graph-paper: #f9faf0;
+  --sans: 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', 'Consolas', monospace;
+  --math: Cambria, Georgia, serif;
+  --panel-padding: 13px;
+  --panel-gap: 13px;
+  --page-gutter: 4.3vw;
+}

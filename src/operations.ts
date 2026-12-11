@@ -1,0 +1,418 @@
+import { one, rationalPower, rationalRoot, zero } from './arithmetic.ts'
+import { determinant, reduceRows } from './matrixAlgorithms.ts'
+import { matrixApplication } from './matrixApplications.ts'
+import { spectralOperation } from './spectralOperations.ts'
+import type { Operation, Step, Value } from './mathObjects.ts'
+import { operations } from './operationDefinitions.ts'
+import { dotProduct, scalarValue, vectorMeasurement } from './vectorOperations.ts'
+import { applyRadicalFactor, radicalFactor, symbolicScalar } from './scalarExpressions.ts'
+
+const scalar = scalarValue
+function assertShape(value: Value) {
+  const rows = value.cells.length,
+    columns = value.cells[0]?.length ?? 0
+  if (
+    rows < 1 ||
+    rows > 3 ||
+    columns < 1 ||
+    columns > 3 ||
+    value.cells.some((row) => row.length !== columns)
+  ) {
+    throw Error(
+      'Use up to three rows and three columns, with the same number of entries in each row.',
+    )
+  }
+  if (value.kind === 'scalar' && (rows !== 1 || columns !== 1))
+    throw Error('A scalar has exactly one value.')
+  if (value.kind === 'vector' && columns !== 1)
+    throw Error('Enter a vector as one column of components.')
+}
+export function calculate(
+  op: Operation,
+  a: Value,
+  b?: Value,
+  c?: Value,
+): { value: Value; steps: Step[] } {
+  assertShape(a)
+  if (b) assertShape(b)
+  if (c) assertShape(c)
+  const definition = operations.find((item) => item.id === op)!
+  if (
+    !definition.inputs[0].includes(a.kind) ||
+    (definition.inputs[1] && (!b || !definition.inputs[1].includes(b.kind)))
+  ) {
+    const index = definition.inputs[0].includes(a.kind) ? 1 : 0
+    throw Error(
+      definition.label +
+        ' requires ' +
+        definition.inputs[index].join(' or ') +
+        ' input in the ' +
+        (index === 0 ? 'first' : 'second') +
+        ' position.',
+    )
+  }
+  if (op === 'expression')
+    return {
+      value: a,
+      steps: [
+        {
+          text: 'Read the value of the expression.',
+          cells: a.cells,
+          exact: a.exact,
+          stage: 'result',
+        },
+      ],
+    }
+  const x = a.cells
+  const y = b?.cells ?? []
+  const steps: Step[] = []
+  const start = (text: string) => steps.push({ text, stage: 'inputs' })
+  const finish = (value: Value, text: string) => ({
+    value,
+    steps: [...steps, { text, cells: value.cells, exact: value.exact, stage: 'result' as const }],
+  })
+  const dot = dotProduct
+  if (op === 'weightedDot') {
+    if (!c || c.kind !== 'matrix' || !b)
+      throw Error('Choose a symmetric positive-definite weight matrix as the third operand.')
+    if (a.exact || b.exact || c.exact)
+      throw Error('The weighted inner product currently requires rational entries.')
+    const n = x.length,
+      weights = c.cells
+    if (y.length !== n || weights.length !== n || weights[0].length !== n)
+      throw Error('Both vectors and the square weight matrix must agree in dimension.')
+    if (weights.some((row, i) => row.some((entry, j) => entry.sub(weights[j][i]).n !== 0n)))
+      throw Error(
+        'An inner product needs symmetric weights. Match the entries across the main diagonal.',
+      )
+    for (let count = 1; count <= n; count++) {
+      if (determinant(weights.slice(0, count).map((row) => row.slice(0, count))).n <= 0n)
+        throw Error(
+          'An inner product needs positive-definite weights so every nonzero vector has strictly positive squared length.',
+        )
+    }
+    start('Multiply the second vector by the weight matrix.')
+    const mapped = calculate('multiply', c, b)
+    steps.push(...mapped.steps.filter((step) => step.stage !== 'result'))
+    const mappedVector = mapped.value.cells.map((row) => row[0])
+    steps.push({
+      text: 'The new vector Wv incorporates the weights. Take its dot product with the first vector.',
+      arrows: [{ label: 'Wv', end: mappedVector }],
+      cells: mapped.value.cells,
+    })
+    const product = calculate('dot', a, mapped.value)
+    steps.push(...product.steps.filter((step) => step.stage !== 'result'))
+    return finish(product.value, 'Read the weighted inner product.')
+  }
+  if (a.exact || b?.exact) {
+    const left = radicalFactor(a)
+    const right = b && radicalFactor(b)
+    if (left && right && ['multiply', 'scale', 'dot', 'cross', 'hadamard', 'divide'].includes(op)) {
+      const raw = calculate(op, left.value, right.value)
+      const radicand =
+        op === 'divide' ? left.radicand.div(right.radicand) : left.radicand.mul(right.radicand)
+      start('Combine the rational entries and keep the common square-root factor exact.')
+      return finish(
+        applyRadicalFactor(raw.value, radicand),
+        'Apply the square-root factor to the result.',
+      )
+    }
+    if (left && right && ['add', 'subtract'].includes(op) && !left.radicand.sub(right.radicand).n) {
+      const raw = calculate(op, left.value, right.value)
+      start('Combine the matching rational entries over their common square-root denominator.')
+      return finish(applyRadicalFactor(raw.value, left.radicand), 'Keep the shared denominator.')
+    }
+    if (left && op === 'normalize') return calculate(op, left.value)
+    const value = symbolicScalar(op, a, b)
+    if (value) {
+      start('Substitute the exact inputs into the expression.')
+      return finish(value, 'Read the exact expression and its approximation when available.')
+    }
+    throw Error('This operation needs rational inputs or a supported common square-root factor.')
+  }
+  if (
+    op === 'cross' ||
+    op === 'magnitude' ||
+    op === 'normalize' ||
+    op === 'distance' ||
+    op === 'angle'
+  ) {
+    start('Start with the original vector components.')
+    const value = vectorMeasurement(op, a, b, steps)
+    return finish(
+      value,
+      op === 'cross' ? 'The result is perpendicular to both inputs.' : 'Read the exact result.',
+    )
+  }
+  if (op === 'add' || op === 'subtract' || op === 'hadamard') {
+    if (a.kind !== b?.kind)
+      throw Error(
+        'Both objects must have the same shape and type. Choose two scalars, two vectors, or two matrices as appropriate.',
+      )
+    if (x.length !== y.length || x[0].length !== y[0].length)
+      throw Error(
+        'Both objects must have the same shape. Choose ' +
+          (a.kind === 'vector'
+            ? 'vectors with the same number of components.'
+            : 'matrices with the same row and column counts.'),
+      )
+    const add = op === 'add'
+    const entrywise = op === 'hadamard'
+    start('Line up entries in the same positions.')
+    if (a.kind === 'vector' && !entrywise)
+      steps.push({
+        text: add
+          ? 'Move the second arrow to the tip of the first. Its direction and length stay the same.'
+          : 'Reverse the second arrow and move it to the tip of the first.',
+        stage: 'translate',
+      })
+    const cells = x.map((row, i) =>
+      row.map((v, j) => {
+        const right = y[i][j]
+        const result = entrywise ? v.mul(right) : add ? v.add(right) : v.sub(right)
+        steps.push({
+          text: 'Combine the matching entries.',
+          formula: v + (entrywise ? ' × ' : add ? ' + ' : ' − ') + '(' + right + ') = ' + result,
+          active: [i],
+        })
+        return result
+      }),
+    )
+    return finish({ kind: a.kind, cells }, 'Read the result in the original coordinate order.')
+  }
+  if (
+    op === 'scale' ||
+    op === 'divide' ||
+    (op === 'multiply' && (a.kind === 'scalar' || b?.kind === 'scalar'))
+  ) {
+    const divide = op === 'divide'
+    const leftScalar = a.kind === 'scalar' && !divide
+    const target = leftScalar ? b! : a
+    const factor = (leftScalar ? a : b!).cells[0][0]
+    if (divide && !factor.n) throw Error('Division by zero is undefined. Choose a nonzero scalar.')
+    start(
+      divide
+        ? 'Divide every entry by the same scalar.'
+        : 'Multiply every entry by the same scalar.',
+    )
+    const cells = target.cells.map((row, i) =>
+      row.map((v) => {
+        const result = divide ? v.div(factor) : v.mul(factor)
+        const formula = divide
+          ? v + ' ÷ (' + factor + ')'
+          : leftScalar
+            ? factor + ' × (' + v + ')'
+            : v + ' × (' + factor + ')'
+        steps.push({
+          text: 'Scale this entry.',
+          formula: formula + ' = ' + result,
+          active: [i],
+          arrows:
+            target.kind === 'vector'
+              ? [
+                  {
+                    label: 'Original component',
+                    end: target.cells.map((_, j) => (i === j ? v : zero)),
+                  },
+                  {
+                    label: 'Scaled component',
+                    end: target.cells.map((_, j) => (i === j ? result : zero)),
+                  },
+                ]
+              : undefined,
+        })
+        return result
+      }),
+    )
+    return finish(
+      { kind: target.kind, cells },
+      'The scalar changes every component by the same factor.',
+    )
+  }
+  if (op === 'squareRoot') {
+    const value = x[0][0]
+    if (value.n < 0n) throw Error('A negative number has no real square root.')
+    const root = rationalRoot(value)
+    steps.push({
+      text: 'Find the nonnegative number whose square equals the input.',
+      formula: '√(' + value + ')',
+    })
+    return finish(
+      root ? scalar(root) : scalar(value, { type: 'root', radicand: value }),
+      'The square root is exact.',
+    )
+  }
+  if (op === 'power') {
+    const exponent = y[0][0]
+    if (a.kind === 'scalar') {
+      const result = rationalPower(x[0][0], exponent)
+      steps.push({
+        text: 'Apply the whole-number exponent. A negative exponent uses a reciprocal.',
+        formula: '(' + x[0][0] + ')^(' + exponent + ') = ' + result,
+      })
+      return finish(scalar(result), 'Read the exact power.')
+    }
+    if (x.length !== x[0].length)
+      throw Error(
+        'Matrix powers require a square matrix so the repeated products have matching dimensions.',
+      )
+    if (exponent.d !== 1n || exponent.n < -100n || exponent.n > 100n)
+      throw Error('Use a whole-number matrix exponent from −100 to 100.')
+    let result: Value = {
+      kind: 'matrix',
+      cells: x.map((row, i) => row.map((_, j) => (i === j ? one : zero))),
+    }
+    const base = exponent.n < 0n ? calculate('inverse', a).value : a
+    start(
+      exponent.n < 0n
+        ? 'Use the inverse as the base for this negative power.'
+        : 'Start with the identity matrix.',
+    )
+    for (let i = 0; i < Math.abs(Number(exponent.n)); i++) {
+      result = calculate('multiply', result, base).value
+      steps.push({ text: 'Multiply by one more copy of the base.', cells: result.cells })
+    }
+    return finish(result, 'Read the resulting matrix power.')
+  }
+  if (op === 'dot' || op === 'project') {
+    if (x.length !== y.length) throw Error('Both vectors must have the same number of components.')
+    start('Multiply matching components and add those products.')
+    const left = x.map((row) => row[0])
+    const right = y.map((row) => row[0])
+    const product = dot(left, right)
+    left.forEach((value, i) =>
+      steps.push({
+        text: 'Multiply the two components along the ' + 'xyz'[i] + ' axis.',
+        formula: value + ' × (' + right[i] + ') = ' + value.mul(right[i]),
+        active: [i],
+        arrows: [
+          { label: 'First component', end: left.map((_, j) => (i === j ? value : zero)) },
+          { label: 'Second component', end: right.map((_, j) => (i === j ? right[i] : zero)) },
+        ],
+      }),
+    )
+    steps.push({
+      text: 'Sum the component products to find the dot product.',
+      formula: left.map((v, i) => '(' + v + ' × ' + right[i] + ')').join(' + ') + ' = ' + product,
+    })
+    if (op === 'dot') return finish(scalar(product), 'The dot product is a scalar.')
+    const lengthSquared = dot(right, right)
+    if (!lengthSquared.n) throw Error('The zero vector does not define a projection direction.')
+    const factor = product.div(lengthSquared)
+    steps.push({
+      text: 'Divide by the squared length of the target vector.',
+      formula: product + ' ÷ ' + lengthSquared + ' = ' + factor,
+      arrows: [
+        { label: 'Projection', end: right.map((v) => v.mul(factor)) },
+        { label: 'Perpendicular residual', start: right.map((v) => v.mul(factor)), end: left },
+      ],
+    })
+    return finish(
+      { kind: 'vector', cells: right.map((v) => [v.mul(factor)]) },
+      'Scale the target vector by this factor to get the projection.',
+    )
+  }
+  if (op === 'multiply') {
+    if (a.kind === 'vector' && b?.kind === 'vector')
+      throw Error(
+        'Choose Dot product, Cross product, or Entrywise product to specify how to multiply two vectors.',
+      )
+    if (a.kind === 'vector')
+      throw Error(
+        'Vectors are columns. To multiply on the left, enter a row matrix with one entry for each row of the right-hand matrix.',
+      )
+    if (x[0].length !== y.length)
+      throw Error(
+        'The first matrix needs one column for each row of the second object. Choose matching inner dimensions.',
+      )
+    start('Pair each row of the first matrix with a column of the second object.')
+    const cells = x.map((row, i) =>
+      y[0].map((_, j) => {
+        const column = y.map((line) => line[j])
+        const result = dot(row, column)
+        steps.push({
+          text: 'Combine row ' + (i + 1) + ' with column ' + (j + 1) + '.',
+          formula:
+            row.map((v, k) => '(' + v + ' × ' + column[k] + ')').join(' + ') + ' = ' + result,
+          cells: [row, column],
+          active: [0, 1],
+          arrows:
+            b!.kind === 'vector'
+              ? [
+                  {
+                    label: 'Output ' + 'xyz'[i] + ' component',
+                    end: x.map((_, k) => (i === k ? result : zero)),
+                  },
+                ]
+              : undefined,
+        })
+        return result
+      }),
+    )
+    return finish({ kind: b!.kind, cells }, 'Place each result where its row and column meet.')
+  }
+  if (op === 'transpose') {
+    start('Read each original row in order.')
+    return finish(
+      { kind: 'matrix', cells: x[0].map((_, j) => x.map((row) => row[j])) },
+      'Each original row becomes a column.',
+    )
+  }
+  if (
+    op === 'characteristic' ||
+    op === 'rankNullity' ||
+    op === 'changeBasis' ||
+    op === 'leastSquares' ||
+    op === 'gramSchmidt'
+  ) {
+    const { value, explanation } = matrixApplication(op, x, y, steps)
+    return finish(value, explanation)
+  }
+  if (op === 'determinant') {
+    const result = determinant(x)
+    start('Expand along the first row with alternating signs.')
+    if (x.length > 1) {
+      x[0].forEach((v, j) => {
+        const minor = determinant(x.slice(1).map((row) => row.filter((_, k) => k !== j)))
+        const sign = j % 2 ? '−' : '+'
+        steps.push({
+          text: 'Omit row 1 and column ' + (j + 1) + ' to find the minor.',
+          formula: sign + ' (' + v + ') × (' + minor + ')',
+          cells: x.slice(1).map((row) => row.filter((_, k) => k !== j)),
+          active: [0],
+        })
+      })
+    }
+    return finish(scalar(result), 'Add the signed contributions to find the determinant.')
+  }
+  if (op === 'eigenvalues' || op === 'eigenvectors' || op === 'diagonalize') {
+    const { value, explanation } = spectralOperation(op, x, steps)
+    return finish(value, explanation)
+  }
+  if (op === 'inverse' && x.length !== x[0].length)
+    throw Error('An inverse requires a square matrix.')
+  const invert = op === 'inverse'
+  const initial = invert
+    ? x.map((row, i) => [...row, ...row.map((_, j) => (i === j ? one : zero))])
+    : x
+  steps.push({
+    text: invert
+      ? 'Place the identity matrix to the right of the original.'
+      : 'Start with the original matrix.',
+    cells: initial,
+    stage: 'inputs',
+  })
+  const reduction = reduceRows(initial, x[0].length, op !== 'ref')
+  if (invert && reduction.rank < x.length)
+    throw Error('This matrix is singular. Its determinant is zero, so it has no inverse.')
+  steps.push(...reduction.steps)
+  const cells = invert ? reduction.cells.map((row) => row.slice(x.length)) : reduction.cells
+  return finish(
+    { kind: 'matrix', cells },
+    invert
+      ? 'The right half is the inverse.'
+      : op === 'ref'
+        ? 'The matrix is in row echelon form.'
+        : 'The matrix is in reduced row echelon form.',
+  )
+}

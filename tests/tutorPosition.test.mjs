@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { constrainTutorPosition } from '../src/tutorPosition.ts'
+
+test('floating tutor stays within the viewport after a drag or resize', () => {
+  const size = { width: 360, height: 200 }
+  const desktop = { width: 1200, height: 800 }
+  assert.deepEqual(constrainTutorPosition({ x: 100, y: 200 }, desktop, size), { x: 100, y: 200 })
+  assert.deepEqual(constrainTutorPosition({ x: -80, y: 900 }, desktop, size), { x: 0, y: 600 })
+  assert.deepEqual(constrainTutorPosition({ x: 800, y: 500 }, { width: 375, height: 400 }, size), {
+    x: 15,
+    y: 200,
+  })
+  assert.deepEqual(constrainTutorPosition({ x: 23, y: 44 }, { width: 200, height: 100 }, size), {
+    x: 0,
+    y: 0,
+  })
+})

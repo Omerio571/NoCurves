@@ -1,0 +1,406 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
+import { cameraSettings, graphStyle } from './config/graph.ts'
+import { useGraphMotion } from './graphMotion.ts'
+import type { Plot } from './graphMotion.ts'
+import { dragPrecisionOptions, readDragPrecision } from './config/dragPrecision.ts'
+import type { DragPrecision } from './config/dragPrecision.ts'
+import { changedDragCoordinates } from './coordinateSnap.ts'
+
+import {
+  dragOffsets,
+  fitCamera,
+  graphGesture,
+  needsFraming,
+  panCamera,
+  projectPoint,
+  rotateCamera,
+  screenOrigin,
+  viewportCenter,
+  zoomAt,
+} from './graphCamera.ts'
+import type { GraphSettings, Point } from './graphCamera.ts'
+import { graphLocation, useGraphNavigation } from './useGraphNavigation.ts'
+import { GraphGrid } from './GraphGrid.tsx'
+
+export type { GraphSettings } from './graphCamera.ts'
+const defaultGraph = cameraSettings.defaultView
+const { width, height } = graphStyle
+
+export function Graph({
+  plots,
+  automatic,
+  gridTransform,
+  area,
+  areaReference = false,
+  showReferences = false,
+  paused,
+  speed,
+  settings = defaultGraph,
+  onSettings,
+  onMove,
+  dragPrecision,
+  fitPlots,
+  guided = false,
+}: {
+  plots: Plot[]
+  automatic: number
+  gridTransform: boolean
+  area: boolean
+  areaReference?: boolean
+  showReferences?: boolean
+  paused: boolean
+  speed: number
+  settings?: GraphSettings
+  onSettings: (settings: GraphSettings) => void
+  onMove?: (id: string, changes: (number | undefined)[]) => void
+  fitPlots?: () => Plot[]
+  guided?: boolean
+  dragPrecision?: { value: DragPrecision; set: (value: DragPrecision) => void }
+}) {
+  const prefix = useId()
+  const svg = useRef<SVGSVGElement>(null)
+  const drag = useRef<{
+    pointerId: number
+    kind: 'object' | 'pan' | 'rotate'
+    plot?: Plot
+    start: Point
+    camera: GraphSettings
+    vertical: boolean
+    last: number[]
+    moving: boolean
+  } | null>(null)
+  const navigation = useGraphNavigation(svg, settings, onSettings, drag)
+  const { camera } = navigation
+  const { view, zoom } = camera
+  const dimension = view || automatic
+  const center = screenOrigin(camera)
+  const [gesture, setGesture] = useState<'object' | 'pan' | 'rotate'>()
+  const scene = useGraphMotion(plots, { immediate: gesture === 'object', paused, speed })
+  const framed = useRef(false)
+  const point = (coords: number[]) => projectPoint(coords, camera, dimension)
+
+  useEffect(() => {
+    if (
+      !guided ||
+      paused ||
+      framed.current ||
+      navigation.manual.current ||
+      drag.current ||
+      !needsFraming(plots, navigation.current(), dimension)
+    )
+      return
+    framed.current = true
+    navigation.animateTo(fitCamera(fitPlots?.() ?? plots, navigation.current(), dimension), false)
+  }, [guided, paused, plots, dimension, fitPlots, navigation])
+
+  function begin(event: PointerEvent<SVGElement>, plot?: Plot) {
+    const kind = graphGesture(event.button, dimension, event.shiftKey, Boolean(plot?.id && onMove))
+    if (drag.current || !kind) return
+    event.preventDefault()
+    svg.current?.focus({ preventScroll: true })
+    svg.current?.setPointerCapture(event.pointerId)
+    const startCamera = navigation.current()
+    if (kind === 'object' && startCamera !== settings) navigation.commit(startCamera)
+    drag.current = {
+      pointerId: event.pointerId,
+      kind,
+      plot,
+      camera: startCamera,
+      start: graphLocation(svg.current, event.clientX, event.clientY),
+      vertical: dimension === 3 && event.shiftKey && plot?.coords.length === 3,
+      last: plot ? [...plot.coords] : [],
+      moving: false,
+    }
+    if (kind !== 'object') setGesture(kind)
+  }
+
+  function move(event: PointerEvent<SVGSVGElement>) {
+    const active = drag.current
+    if (!active || active.pointerId !== event.pointerId) return
+    const [x, y] = graphLocation(svg.current, event.clientX, event.clientY)
+    const delta: Point = [x - active.start[0], y - active.start[1]]
+    if (!active.moving && active.kind !== 'object' && Math.hypot(...delta) < 1) return
+    if (!active.moving && active.kind === 'object') setGesture('object')
+    if (!active.moving && active.kind !== 'object') navigation.beginManual()
+    active.moving = true
+    if (active.kind === 'pan') {
+      navigation.display(panCamera(active.camera, delta))
+      return
+    }
+    if (active.kind === 'rotate') {
+      navigation.display(rotateCamera(active.camera, delta))
+      return
+    }
+    const plot = active.plot
+    if (!plot?.id || !onMove) return
+    const changes = changedDragCoordinates(
+      plot.coords,
+      dragOffsets(delta, active.camera, dimension, active.vertical),
+      readDragPrecision(dragPrecision?.value),
+      active.last,
+    )
+    if (changes.every((value) => value === undefined)) return
+    changes.forEach((value, axis) => {
+      if (value !== undefined) active.last[axis] = value
+    })
+    onMove(plot.id, changes)
+  }
+
+  function endDrag(event: PointerEvent<SVGSVGElement>) {
+    const active = drag.current
+    if (!active || active.pointerId !== event.pointerId) return
+    drag.current = null
+    setGesture(undefined)
+    if (active.moving && active.kind !== 'object') navigation.commit(navigation.current())
+  }
+
+  function fitAll() {
+    navigation.animateTo(fitCamera(fitPlots?.() ?? plots, navigation.current(), dimension), true)
+  }
+  function resetView() {
+    navigation.animateTo({ ...defaultGraph, view }, true)
+  }
+  function zoomBy(factor: number) {
+    const current = navigation.beginManual()
+    navigation.commit(zoomAt(current, factor, viewportCenter))
+  }
+  function keyDown(event: KeyboardEvent<SVGSVGElement>) {
+    if (event.metaKey || event.ctrlKey || event.altKey || drag.current) return
+    const key = event.key.toLowerCase()
+    if (!['f', 'home', '+', '=', '-', '−'].includes(key)) return
+    event.preventDefault()
+    if (key === 'f') fitAll()
+    else if (key === 'home') resetView()
+    else
+      zoomBy(key === '+' || key === '=' ? cameraSettings.zoomFactor : 1 / cameraSettings.zoomFactor)
+  }
+  const shown = scene.filter((plot) => plot.role !== 'grid' && plot.coords.every(Number.isFinite))
+  const colors = [...new Set(shown.map((plot) => plot.color))]
+  const basis = scene.filter((plot) => plot.role === 'grid').map((plot) => plot.coords)
+  function applyBasis(coords: number[]) {
+    if (!basis.length) return coords
+    return basis[0].map((_, axis) =>
+      basis.reduce((sum, column, i) => sum + (coords[i] ?? 0) * column[axis], 0),
+    )
+  }
+  return (
+    <div className="graph">
+      <div className="view-controls" aria-label="Graph dimensions">
+        {[
+          [0, 'Auto'],
+          [1, '1D'],
+          [2, '2D'],
+          [3, '3D'],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            aria-pressed={view === value}
+            onClick={() => navigation.commit({ ...navigation.current(), view: Number(value) })}
+          >
+            {label}
+          </button>
+        ))}
+        {dragPrecision && (
+          <select
+            className="drag-precision"
+            aria-label="Drag precision"
+            value={dragPrecision.value}
+            onChange={(event) => dragPrecision.set(readDragPrecision(event.target.value))}
+          >
+            {dragPrecisionOptions.map(({ places, label }) => (
+              <option key={places} value={places}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <svg
+        ref={svg}
+        className={
+          gesture === 'object'
+            ? 'object-dragging'
+            : 'camera-graph' + (gesture ? ' camera-dragging' : '')
+        }
+        tabIndex={0}
+        onKeyDown={keyDown}
+        onContextMenu={(event) => {
+          if (dimension === 3) event.preventDefault()
+        }}
+        onAuxClick={(event) => {
+          if (event.button === 1) event.preventDefault()
+        }}
+        viewBox={`0 0 ${width} ${height}`}
+        aria-label={dimension + 'D coordinate graph'}
+        onPointerDown={(event) => begin(event)}
+        onPointerMove={move}
+        onLostPointerCapture={endDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <defs>
+          {colors.map((color, i) => (
+            <marker
+              key={color}
+              id={prefix + i}
+              markerWidth={graphStyle.markerSize}
+              markerHeight={graphStyle.markerSize}
+              refX={graphStyle.markerTip}
+              refY="4"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+            >
+              <path d={graphStyle.arrowhead} fill={color} />
+            </marker>
+          ))}
+        </defs>
+        <GraphGrid
+          point={point}
+          dimension={dimension}
+          reference={gridTransform && showReferences}
+          transformedPoint={
+            gridTransform && basis.length > 1 ? (coords) => point(applyBasis(coords)) : undefined
+          }
+        />
+        {dimension === 2 && (area || areaReference) && (
+          <g>
+            <polygon
+              points={[
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+              ]
+                .map((p) => point(p).join(','))
+                .join(' ')}
+              fill={graphStyle.areaFill}
+              stroke={graphStyle.areaStroke}
+              strokeDasharray="4 3"
+              opacity={areaReference ? graphStyle.referenceOpacity : graphStyle.activeOpacity}
+            />
+            {area && basis.length === 2 && (
+              <polygon
+                points={[
+                  [0, 0],
+                  [1, 0],
+                  [1, 1],
+                  [0, 1],
+                ]
+                  .map((p) => point(applyBasis(p)).join(','))
+                  .join(' ')}
+                fill={graphStyle.resultColor + '22'}
+                stroke={graphStyle.resultColor}
+                strokeWidth="1.5"
+              />
+            )}
+          </g>
+        )}
+        {[
+          ...shown.filter((plot) => plot.reference).reverse(),
+          ...shown.filter((plot) => !plot.reference).reverse(),
+        ].map((plot) => {
+          const [endX, endY] = point(plot.coords)
+          const scalar = plot.scalar
+          const guide = plot.role === 'guide'
+          const [baseX, baseY] = plot.start ? point(plot.start) : center
+          const horizontal = Math.abs(endX - baseX) >= Math.abs(endY - baseY)
+          const offsetX = plot.showOffset && !horizontal ? graphStyle.componentTotalOffset : 0
+          const offsetY = plot.showOffset && horizontal ? -graphStyle.componentTotalOffset : 0
+          const [x, y] = [endX + offsetX, endY + offsetY]
+          const [startX, startY] = [baseX + offsetX, baseY + offsetY]
+          const visibleArrow = Math.hypot(x - startX, y - startY) > 1
+          return (
+            <g
+              key={plot.name}
+              data-reference={plot.reference || undefined}
+              aria-label={guide ? undefined : plot.name + ' at ' + plot.coords.join(', ')}
+            >
+              <g opacity={plot.reference ? graphStyle.referenceOpacity : graphStyle.activeOpacity}>
+                {plot.showOffset && (
+                  <g stroke={plot.color} strokeDasharray="3 3" opacity="0.65">
+                    <line x1={baseX} y1={baseY} x2={startX} y2={startY} />
+                    <line x1={endX} y1={endY} x2={x} y2={y} />
+                  </g>
+                )}
+                {!scalar && visibleArrow && (
+                  <line
+                    x1={startX}
+                    y1={startY}
+                    x2={x}
+                    y2={y}
+                    stroke={plot.color}
+                    strokeWidth={guide ? graphStyle.guideWidth : graphStyle.vectorWidth}
+                    strokeDasharray={guide ? '6 5' : undefined}
+                    markerEnd={`url(#${prefix + colors.indexOf(plot.color)})`}
+                  />
+                )}
+                {!guide && (
+                  <circle cx={x} cy={y} r={scalar ? 6 : graphStyle.vectorWidth} fill={plot.color} />
+                )}
+              </g>
+              {!guide && (
+                <text
+                  x={x + graphStyle.labelOffset}
+                  y={y - graphStyle.labelOffset}
+                  className="plot-label"
+                  fill={plot.color}
+                  opacity={plot.reference ? graphStyle.ghostLabelOpacity : graphStyle.activeOpacity}
+                >
+                  {plot.name}
+                </text>
+              )}
+              {plot.id && onMove && (
+                <circle
+                  className="grip"
+                  cx={x}
+                  cy={y}
+                  r={graphStyle.handleRadius}
+                  fill="transparent"
+                  onPointerDown={(event) => {
+                    event.stopPropagation()
+                    begin(event, plot)
+                  }}
+                />
+              )}
+            </g>
+          )
+        })}
+        <circle cx={center[0]} cy={center[1]} r="3" fill={graphStyle.originColor} />
+      </svg>
+      <div className="graph-help">
+        {dimension === 3
+          ? onMove
+            ? 'Drag to pan · Right-drag to rotate · Drag tips in xy · Shift-drag for z'
+            : 'Drag to pan · Right-drag or Shift-drag to rotate'
+          : onMove
+            ? 'Drag empty space to pan · Drag tips to edit'
+            : 'Drag to pan'}
+      </div>
+      <div className="zoom" aria-label="Graph camera controls">
+        <button
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          disabled={zoom <= cameraSettings.minimumZoom}
+          onClick={() => zoomBy(1 / cameraSettings.zoomFactor)}
+        >
+          −
+        </button>
+        <button aria-label="Fit All" title="Fit All (F)" onClick={fitAll}>
+          Fit
+        </button>
+        <button aria-label="Reset view" title="Reset view (Home)" onClick={resetView}>
+          ⌖
+        </button>
+        <button
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          disabled={zoom >= cameraSettings.maximumZoom}
+          onClick={() => zoomBy(cameraSettings.zoomFactor)}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  )
+}

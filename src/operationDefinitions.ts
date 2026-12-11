@@ -1,0 +1,190 @@
+import type { Kind, Operation } from './mathObjects.ts'
+
+export const operations: {
+  id: Operation
+  label: string
+  symbol: string
+  group: string
+  inputs: Kind[][]
+}[] = [
+  {
+    id: 'weightedDot',
+    label: 'Weighted inner product',
+    symbol: '⟨ , ⟩',
+    group: 'Vectors',
+    inputs: [['vector'], ['vector'], ['matrix']],
+  },
+  {
+    id: 'expression',
+    label: 'Expression',
+    symbol: '=',
+    group: 'Arithmetic',
+    inputs: [['scalar', 'vector', 'matrix']],
+  },
+  {
+    id: 'add',
+    label: 'Add',
+    symbol: '+',
+    group: 'Arithmetic',
+    inputs: [
+      ['scalar', 'vector', 'matrix'],
+      ['scalar', 'vector', 'matrix'],
+    ],
+  },
+  {
+    id: 'subtract',
+    label: 'Subtract',
+    symbol: '−',
+    group: 'Arithmetic',
+    inputs: [
+      ['scalar', 'vector', 'matrix'],
+      ['scalar', 'vector', 'matrix'],
+    ],
+  },
+  {
+    id: 'scale',
+    label: 'Scale',
+    symbol: '×',
+    group: 'Arithmetic',
+    inputs: [['scalar'], ['scalar', 'vector', 'matrix']],
+  },
+  {
+    id: 'multiply',
+    label: 'Multiply',
+    symbol: '×',
+    group: 'Arithmetic',
+    inputs: [
+      ['scalar', 'vector', 'matrix'],
+      ['scalar', 'vector', 'matrix'],
+    ],
+  },
+  {
+    id: 'divide',
+    label: 'Divide by a scalar',
+    symbol: '÷',
+    group: 'Arithmetic',
+    inputs: [['scalar', 'vector', 'matrix'], ['scalar']],
+  },
+  {
+    id: 'power',
+    label: 'Power',
+    symbol: '^',
+    group: 'Arithmetic',
+    inputs: [['scalar', 'matrix'], ['scalar']],
+  },
+  {
+    id: 'squareRoot',
+    label: 'Square root',
+    symbol: '√',
+    group: 'Arithmetic',
+    inputs: [['scalar']],
+  },
+  {
+    id: 'hadamard',
+    label: 'Entrywise product',
+    symbol: '⊙',
+    group: 'Arithmetic',
+    inputs: [
+      ['vector', 'matrix'],
+      ['vector', 'matrix'],
+    ],
+  },
+  {
+    id: 'dot',
+    label: 'Dot product',
+    symbol: '·',
+    group: 'Vectors',
+    inputs: [['vector'], ['vector']],
+  },
+  {
+    id: 'project',
+    label: 'Projection',
+    symbol: '⊥',
+    group: 'Vectors',
+    inputs: [['vector'], ['vector']],
+  },
+  {
+    id: 'cross',
+    label: 'Cross product',
+    symbol: '×',
+    group: 'Vectors',
+    inputs: [['vector'], ['vector']],
+  },
+  { id: 'magnitude', label: 'Magnitude', symbol: '‖v‖', group: 'Vectors', inputs: [['vector']] },
+  { id: 'normalize', label: 'Normalization', symbol: 'û', group: 'Vectors', inputs: [['vector']] },
+  {
+    id: 'distance',
+    label: 'Distance',
+    symbol: 'd',
+    group: 'Vectors',
+    inputs: [['vector'], ['vector']],
+  },
+  { id: 'angle', label: 'Angle', symbol: 'θ', group: 'Vectors', inputs: [['vector'], ['vector']] },
+  { id: 'transpose', label: 'Transpose', symbol: 'ᵀ', group: 'Matrices', inputs: [['matrix']] },
+  {
+    id: 'determinant',
+    label: 'Determinant',
+    symbol: '|A|',
+    group: 'Matrices',
+    inputs: [['matrix']],
+  },
+  {
+    id: 'ref',
+    label: 'Row echelon form (REF)',
+    symbol: '↘',
+    group: 'Matrices',
+    inputs: [['matrix']],
+  },
+  {
+    id: 'rref',
+    label: 'Reduced row echelon form (RREF)',
+    symbol: '⇄',
+    group: 'Matrices',
+    inputs: [['matrix']],
+  },
+  { id: 'inverse', label: 'Inverse', symbol: '⁻¹', group: 'Matrices', inputs: [['matrix']] },
+  {
+    id: 'rankNullity',
+    label: 'Rank and nullity',
+    symbol: 'r',
+    group: 'Matrices',
+    inputs: [['matrix']],
+  },
+  {
+    id: 'changeBasis',
+    label: 'Change of basis',
+    symbol: 'P⁻¹',
+    group: 'Matrices',
+    inputs: [['matrix'], ['vector']],
+  },
+  {
+    id: 'gramSchmidt',
+    label: 'Gram–Schmidt',
+    symbol: '⊥',
+    group: 'Matrices',
+    inputs: [['matrix']],
+  },
+  {
+    id: 'leastSquares',
+    label: 'Least squares',
+    symbol: 'x̂',
+    group: 'Matrices',
+    inputs: [['matrix'], ['vector']],
+  },
+  {
+    id: 'characteristic',
+    label: 'Characteristic equation',
+    symbol: 'p(λ)',
+    group: 'Spectral',
+    inputs: [['matrix']],
+  },
+  { id: 'eigenvalues', label: 'Eigenvalues', symbol: 'λ', group: 'Spectral', inputs: [['matrix']] },
+  {
+    id: 'eigenvectors',
+    label: 'Eigenvectors',
+    symbol: 'Av',
+    group: 'Spectral',
+    inputs: [['matrix']],
+  },
+  { id: 'diagonalize', label: 'Diagonalize', symbol: 'D', group: 'Spectral', inputs: [['matrix']] },
+]
