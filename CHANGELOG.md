@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the Full Sandbox edition with saved workspaces and interactive formula explanations. Professor Lambda appears in formula explanations.
+
 - Professor Lambda can read questions and walkthroughs aloud with a local English voice, including while minimized. The minimized portrait is 25% smaller.
 - Saved the tutor’s minimized or expanded state across pages and sessions, and animated his mouth while speaking.
 - Added graph cues for weighted inner products, row-by-column multiplication, and intermediate matrix steps.

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Step } from './mathObjects.ts'
+import { MathFormula } from './MathFormula.tsx'
 
 function groupedSteps(steps: Step[]) {
   const groups: { title?: string; entries: { step: Step; index: number }[] }[] = []
@@ -45,18 +46,17 @@ export function EquationSteps({
                   onClick={() => choose(index)}
                 >
                   <span>{step.text}</span>
-                  {step.rule && step.rule !== step.formula && (
-                    <span className="formula">{step.rule}</span>
+                  {step.rule && step.rule !== step.formula && <MathFormula text={step.rule} />}
+                  {step.working ? (
+                    step.working.map(({ label, equation }) => (
+                      <span key={label}>
+                        <small>{label}</small>
+                        <MathFormula text={equation} />
+                      </span>
+                    ))
+                  ) : (
+                    <MathFormula text={step.substitution ?? step.formula ?? ''} />
                   )}
-                  {step.working
-                    ? step.working.map(({ label, equation }) => (
-                        <span className="formula" key={label}>
-                          {label} · {equation}
-                        </span>
-                      ))
-                    : (step.substitution ?? step.formula) && (
-                        <span className="formula">{step.substitution ?? step.formula}</span>
-                      )}
                   {renderCells(step)}
                 </button>
               </li>

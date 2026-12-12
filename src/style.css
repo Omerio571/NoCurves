@@ -639,6 +639,23 @@ body:has(.studio-graph-focus) {
   white-space: pre-line;
   margin: 0 0 6px;
 }
+.math-formula,
+.math-formula > span {
+  display: block;
+}
+.math-formula > span {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.math-formula .formula-continuation {
+  padding-inline-start: 0.75em;
+  margin-block-start: 0.12em;
+}
+.formula-term {
+  display: inline-block;
+  max-width: 100%;
+  white-space: pre-wrap;
+}
 .calculation-working {
   margin: 0;
   padding-inline-start: 1.35em;
@@ -732,6 +749,14 @@ body:has(.studio-graph-focus) {
 .panel-icon {
   color: var(--muted);
   font-size: calc(17 * var(--studio-font-unit));
+}
+.workspace-fields {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+}
+.workspace-fields:not(.workspace-body) {
+  padding: 0;
 }
 .workspace-body,
 .toolbox-body {
@@ -955,6 +980,7 @@ body:has(.studio-graph-focus) {
   position: relative;
   background: var(--graph-paper);
   overflow: hidden;
+  container-type: inline-size;
 }
 .graph-frame-with-playback {
   background: var(--graph-paper);
@@ -1087,6 +1113,25 @@ body:has(.studio-graph-focus) {
 }
 .zoom button:last-child {
   border-right: 0;
+}
+@container (max-width: 330px) {
+  .axis-views button {
+    min-width: 21px;
+    padding-inline: 3px;
+  }
+  .zoom button {
+    min-width: 25px;
+    padding-inline: 5px;
+  }
+}
+@container (max-width: 260px) {
+  .graph-camera-controls:has(.axis-views) {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .graph-help:has(+ .graph-camera-controls .axis-views) {
+    display: none;
+  }
 }
 .graph-help {
   position: absolute;

@@ -1,42 +1,24 @@
 import { useEffect, useState } from 'react'
-import { load, newWorkspace, removeSandboxWorkspace, save } from './storage.ts'
+import { loadSandbox, newWorkspace, removeSandboxWorkspace, saveSandbox } from './storage.ts'
 import type { Workspace } from './storage.ts'
-import { lessonCatalog, moduleCatalog } from './education.ts'
-import { useMemo } from 'react'
 
 const emptyWorkspace: Workspace = { id: '', title: '', objects: [], equations: [] }
 
 export function useWorkspace() {
-  const [data, setData] = useState(load)
+  const [data, setData] = useState(loadSandbox)
   const [saved, setSaved] = useState(true)
-  const lessons = useMemo(() => lessonCatalog(data.modules), [data.modules])
-  const modules = useMemo(() => moduleCatalog(data.modules), [data.modules])
-  const lesson = lessons[data.lesson]
-  const lessonState = data.lessons[data.lesson]
-  const inLesson = data.mode === 'lesson'
-  const workspace = inLesson
-    ? lessonState.workspace
-    : (data.workspaces.find((item) => item.id === data.sandbox) ?? emptyWorkspace)
+  const workspace = data.workspaces.find((item) => item.id === data.sandbox) ?? emptyWorkspace
   useEffect(() => {
-    setSaved(save(data))
+    setSaved(saveSandbox(data))
   }, [data])
 
   function updateWorkspace(change: (workspace: Workspace) => Workspace) {
-    setData((current) =>
-      current.mode === 'lesson'
-        ? {
-            ...current,
-            lessons: current.lessons.map((item, i) =>
-              i === current.lesson ? { ...item, workspace: change(item.workspace) } : item,
-            ),
-          }
-        : {
-            ...current,
-            workspaces: current.workspaces.map((item) =>
-              item.id === current.sandbox ? change(item) : item,
-            ),
-          },
-    )
+    setData((current) => ({
+      ...current,
+      workspaces: current.workspaces.map((item) =>
+        item.id === current.sandbox ? change(item) : item,
+      ),
+    }))
   }
   function addWorkspace(copy?: Omit<Workspace, 'id'>, title?: string, categoryId?: string) {
     const blank = newWorkspace(title ?? (copy ? copy.title + ' example' : ''))
@@ -105,11 +87,6 @@ export function useWorkspace() {
     data,
     setData,
     saved,
-    lesson,
-    lessons,
-    modules,
-    lessonState,
-    inLesson,
     workspace,
     updateWorkspace,
     addWorkspace,

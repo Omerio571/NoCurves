@@ -7,6 +7,7 @@ import {
   prepareCalculation,
 } from '../src/calculationSteps.ts'
 import { makeGraphScene } from '../src/graphScene.ts'
+import { formulaLines } from '../src/formulaLines.ts'
 import { evaluate } from '../src/math.ts'
 
 const u = { id: 'u', name: 'u', kind: 'vector', cells: [['-3'], ['2']] }
@@ -21,6 +22,19 @@ const A = {
 }
 const r = { name: 'r', op: 'weightedDot', a: 'u', b: 'u', c: 'A' }
 const w = { name: 'w', op: 'squareRoot', a: 'r', b: '' }
+
+test('long equality chains split at top-level equals without splitting grouped terms', () => {
+  assert.deepEqual(formulaLines('x = 2 + 3 = 5'), ['x = 2 + 3 = 5'])
+  assert.deepEqual(formulaLines('r = ((−12) × 7 + 13 × (−4)) ÷ (2 + 1) = −136 / 3'), [
+    'r = ((−12) × 7 + 13 × (−4)) ÷ (2 + 1)',
+    '= −136 / 3',
+  ])
+  assert.deepEqual(formulaLines('f(assumption = 20) + 300 + 400 + 500 + 600 = 1820 = 1820'), [
+    'f(assumption = 20) + 300 + 400 + 500 + 600',
+    '= 1820',
+    '= 1820',
+  ])
+})
 
 test('a hidden equation keeps its output available to dependent calculations', () => {
   const hidden = { ...r, hidden: true }

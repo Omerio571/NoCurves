@@ -55,6 +55,24 @@ export type Saved = {
   homeworkQuestion?: string
 }
 
+export type SandboxSaved = Pick<
+  Saved,
+  | 'sandbox'
+  | 'workspaces'
+  | 'workspaceCategories'
+  | 'muted'
+  | 'tutorVoice'
+  | 'volume'
+  | 'tutorPosition'
+  | 'tutorSize'
+  | 'tutorMinimized'
+  | 'dragPrecision'
+  | 'theme'
+  | 'readingSize'
+> & {
+  mode: 'sandbox' | 'sandbox-picker'
+}
+
 export const newWorkspace = (title: string): Workspace => ({
   id: crypto.randomUUID(),
   title,
@@ -67,17 +85,73 @@ export const lessonWorkspace = (lesson: Lesson): Workspace => ({
   objects: lesson.objects,
   equations: lesson.equations,
 })
-export function removeSandboxWorkspace(data: Saved, id: string): Saved {
+export function removeSandboxWorkspace<T extends Pick<Saved, 'workspaces' | 'sandbox' | 'mode'>>(
+  data: T,
+  id: string,
+): T {
   return withValidSandbox({ ...data, workspaces: data.workspaces.filter((item) => item.id !== id) })
 }
 
-function withValidSandbox(data: Saved): Saved {
+function withValidSandbox<T extends Pick<Saved, 'workspaces' | 'sandbox' | 'mode'>>(data: T): T {
   if (data.workspaces.some((item) => item.id === data.sandbox)) return data
   const sandbox = data.workspaces[0]?.id
   return {
     ...data,
     sandbox,
     mode: !sandbox && data.mode === 'sandbox' ? 'sandbox-picker' : data.mode,
+  }
+}
+
+const sandboxStorageKey = 'no-curves-full-sandbox-v1'
+
+export function loadSandbox(): SandboxSaved {
+  try {
+    const raw = localStorage.getItem(sandboxStorageKey) ?? localStorage.getItem('no-curves-v1')
+    const data = raw ? (JSON.parse(raw) as Partial<Saved>) : undefined
+    if (data && Array.isArray(data.workspaces)) {
+      const {
+        sandbox,
+        workspaces,
+        workspaceCategories,
+        muted,
+        tutorVoice,
+        volume,
+        tutorPosition,
+        tutorSize,
+        tutorMinimized,
+        dragPrecision,
+        theme,
+        readingSize,
+      } = data
+      return withValidSandbox({
+        sandbox,
+        workspaces,
+        workspaceCategories,
+        muted: muted ?? false,
+        tutorVoice,
+        volume,
+        tutorPosition,
+        tutorSize,
+        tutorMinimized,
+        dragPrecision: readDragPrecision(dragPrecision),
+        theme,
+        readingSize,
+        mode: data.mode === 'sandbox' ? 'sandbox' : 'sandbox-picker',
+      })
+    }
+  } catch {
+    // A fresh workspace stays available when browser storage cannot be read.
+  }
+  const workspace = newWorkspace('My workspace')
+  return { mode: 'sandbox-picker', sandbox: workspace.id, workspaces: [workspace], muted: false }
+}
+
+export function saveSandbox(data: SandboxSaved) {
+  try {
+    localStorage.setItem(sandboxStorageKey, JSON.stringify(data))
+    return true
+  } catch {
+    return false
   }
 }
 

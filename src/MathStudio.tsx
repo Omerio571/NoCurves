@@ -85,14 +85,23 @@ export function MathStudio({
       else if (enteredFullscreen) setGraphFocused(false)
     }
     function exitViewportFocus(event: KeyboardEvent) {
-      if (event.key === 'Escape' && document.fullscreenElement !== panel) setGraphFocused(false)
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      event.preventDefault()
+      if (document.fullscreenElement === panel) {
+        void document.exitFullscreen().catch(() => {
+          if (document.fullscreenElement !== panel) setGraphFocused(false)
+        })
+      } else {
+        setGraphFocused(false)
+      }
     }
     syncFullscreen()
     document.addEventListener('fullscreenchange', syncFullscreen)
-    document.addEventListener('keydown', exitViewportFocus)
+    document.addEventListener('keydown', exitViewportFocus, true)
     return () => {
       document.removeEventListener('fullscreenchange', syncFullscreen)
-      document.removeEventListener('keydown', exitViewportFocus)
+      document.removeEventListener('keydown', exitViewportFocus, true)
     }
   }, [graphFocused])
 
@@ -247,8 +256,8 @@ export function MathStudio({
         <div className="panel-header">
           <h2>Workspace</h2>
         </div>
-        <fieldset className="workspace-body homework-work-fields">
-          <fieldset disabled={Boolean(guidedDemo)} className="homework-work-fields">
+        <fieldset className="workspace-body workspace-fields">
+          <fieldset disabled={Boolean(guidedDemo)} className="workspace-fields">
             <div className="section-label">Objects</div>
             <div className="add-objects">
               {(['scalar', 'vector', 'matrix'] as const).map((kind) => (

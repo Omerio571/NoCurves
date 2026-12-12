@@ -2,6 +2,7 @@ import { equationNotation, substitutedNotation } from './calculationSteps.ts'
 import type { Equation, Step, Value } from './mathObjects.ts'
 import { operations } from './operationDefinitions.ts'
 import { Matrix, ReadValue } from './WorkspacePanel.tsx'
+import { MathFormula } from './MathFormula.tsx'
 
 function entrySymbol(row: number, column: number, columns: number, compact: boolean) {
   return compact ? 'abcdefghi'[row * columns + column] : `a${row + 1},${column + 1}`
@@ -149,7 +150,7 @@ export function CalculationStepPanel({
               <ReadValue {...previousMatrix} />
             </div>
           ) : previousFormula ? (
-            <div className="formula">{previousFormula}</div>
+            <MathFormula text={previousFormula} />
           ) : (
             <p>{previousStep.text}</p>
           )}
@@ -160,7 +161,7 @@ export function CalculationStepPanel({
           Step {index + 1} of {length}
         </h3>
         <p>{step.text}</p>
-        {rule && <div className="formula">{rule}</div>}
+        {rule && <MathFormula text={rule} />}
       </section>
       {!generalOnly && (matrixCall || substitution || step.cells || step.working) && (
         <section className="step-sidebar-section" aria-label="Calculation with values">
@@ -176,7 +177,7 @@ export function CalculationStepPanel({
               {step.working.map(({ label, equation }) => (
                 <li key={label}>
                   <span>{label}</span>
-                  <div className="formula">{equation}</div>
+                  <MathFormula text={equation} />
                 </li>
               ))}
             </ol>
@@ -190,7 +191,7 @@ export function CalculationStepPanel({
               ))}
             </div>
           ) : (
-            substitution && <div className="formula">{substitution}</div>
+            substitution && <MathFormula text={substitution} />
           )}
           {step.cells && !matrixArgument && !readingColumns && (
             <div className={step.working ? 'calculation-working-result' : undefined}>

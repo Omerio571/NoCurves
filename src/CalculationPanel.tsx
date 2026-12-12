@@ -4,6 +4,7 @@ import { useAnimationClock } from './animationClock.ts'
 import type { Playback } from './usePlayback.ts'
 import type { Step } from './mathObjects.ts'
 import { ReadValue } from './WorkspacePanel.tsx'
+import { MathFormula } from './MathFormula.tsx'
 
 function StepDetail({
   step,
@@ -28,7 +29,7 @@ function StepDetail({
   return (
     <div className="step-detail" aria-live="polite" style={{ opacity: 0.65 + 0.35 * progress }}>
       <p>{step?.text ?? 'Select an equation to inspect its steps.'}</p>
-      {step?.formula && <div className="formula">{step.formula}</div>}
+      {step?.formula && <MathFormula text={step.formula} />}
       {step?.cells && (
         <ReadValue
           cells={step.cells}
