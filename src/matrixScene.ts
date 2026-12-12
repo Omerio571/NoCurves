@@ -36,7 +36,7 @@ export function matrixPlots(name: string, basis: number[][], color: string): Plo
   if (!basis.length || !basis.flat().every(Number.isFinite)) return []
   return [
     ...basis.map((coords, i) => ({
-      name: name + ' e' + '₁₂₃'[i],
+      name: name + ' e' + '₁₂₃₄₅₆₇₈'[i],
       coords,
       color,
       scalar: coords.length === 1,

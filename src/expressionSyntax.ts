@@ -1,10 +1,14 @@
 import { mathDisplay } from './config/math.ts'
 
-export const validName = /^[a-zA-Z][a-zA-Z0-9_]*$/
+export const validName = /^[a-zA-Zα-ωΑ-Ω][a-zA-Zα-ωΑ-Ω0-9_]*$/
 export function renameReference(source: string, previous: string, next: string) {
   if (previous === next || !validName.test(previous) || !validName.test(next)) return source
-  const boundary = previous === 'sqrt' ? '\\b(?!\\s*\\()' : '\\b'
-  return source.replace(new RegExp('\\b' + previous + boundary, 'g'), next)
+  const nameCharacters = '[a-zA-Zα-ωΑ-Ω0-9_]'
+  const call = previous === 'sqrt' ? '(?!\\s*\\()' : ''
+  return source.replace(
+    new RegExp('(?<!' + nameCharacters + ')' + previous + '(?!' + nameCharacters + ')' + call, 'g'),
+    next,
+  )
 }
 const numeric = /^(?:\d+(?:\.\d*)?|\.\d+)$/
 type Operator = '+' | '-' | '*' | '/' | '^'
@@ -16,6 +20,10 @@ type ExpressionActions<T> = {
   binary: (operator: Operator, left: T, right: T) => T
   root: (value: T) => T
   literal?: (kind: 'vector' | 'matrix', rows: T[][]) => T
+  call?: (name: string, args: T[]) => T
+  functions?: ReadonlySet<string>
+  transpose?: (value: T) => T
+  implicitProduct?: boolean
 }
 
 export function parseExpression<T>(source: string, actions: ExpressionActions<T>): T {
@@ -25,9 +33,10 @@ export function parseExpression<T>(source: string, actions: ExpressionActions<T>
     .replaceAll('÷', '/')
     .replaceAll('²', '^2')
     .replaceAll('³', '^3')
+    .replaceAll('⁻¹', '^(-1)')
     .trim()
   if (input.length > mathDisplay.maxCellLength) throw Error('Use a shorter expression.')
-  const tokens = input.match(/\d*\.\d+|\d+\.?|[a-zA-Z][a-zA-Z0-9_]*|[^\s]/g) ?? []
+  const tokens = input.match(/\d*\.\d+|\d+\.?|[a-zA-Zα-ωΑ-Ω][a-zA-Zα-ωΑ-Ω0-9_]*|[^\s]/g) ?? []
   let index = 0
   const peek = () => tokens[index]
   function requireToken(token: string) {
@@ -65,6 +74,17 @@ export function parseExpression<T>(source: string, actions: ExpressionActions<T>
     const token = tokens[index++]
     if (token === '(' || token === '[') return group(token)
     if (token === '√' || (token === 'sqrt' && peek() === '(')) return actions.root(atom())
+    if ((token === '|' || token === '‖') && actions.call) {
+      const value = expression()
+      requireToken(token)
+      return actions.call(token === '|' ? 'abs' : 'norm', [value])
+    }
+    if (actions.call && actions.functions?.has(token) && peek() === '(') {
+      index++
+      const args = row()
+      requireToken(')')
+      return actions.call(token, args)
+    }
     if (token && numeric.test(token)) return actions.number(token)
     if (token && validName.test(token)) return actions.name(token)
     throw Error('Enter a number, expression, or defined name.')
@@ -75,18 +95,32 @@ export function parseExpression<T>(source: string, actions: ExpressionActions<T>
       const value = unary()
       return sign === '-' ? actions.negative(value) : value
     }
-    const left = atom()
+    let left = atom()
+    while (actions.transpose && peek() === 'ᵀ') {
+      index++
+      left = actions.transpose(left)
+    }
     if (peek() !== '^') return left
     index++
     return actions.binary('^', left, unary())
   }
   function product(): T {
     let value = unary()
-    while (peek() === '*' || peek() === '/') {
-      const operator = tokens[index++] as '*' | '/'
-      value = actions.binary(operator, value, unary())
+    for (;;) {
+      const token = peek()
+      if (token === '*' || token === '/') {
+        index++
+        value = actions.binary(token, value, unary())
+      } else if (
+        actions.implicitProduct &&
+        token &&
+        (validName.test(token) || token === '√' || token === '(' || token === '[')
+      ) {
+        value = actions.binary('*', value, unary())
+      } else {
+        return value
+      }
     }
-    return value
   }
   function expression(): T {
     let value = product()

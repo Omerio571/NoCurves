@@ -1,6 +1,59 @@
 import { Fraction, one, rationalRoot, zero } from './arithmetic.ts'
-import { determinant } from './matrixAlgorithms.ts'
+import { determinant, reduceRows } from './matrixAlgorithms.ts'
 import type { Step, Value } from './mathObjects.ts'
+
+function triangularSpectrum(
+  x: Fraction[][],
+  op: 'eigenvalues' | 'eigenvectors' | 'diagonalize',
+  steps: Step[],
+) {
+  if (x.length !== x[0].length) throw Error('Eigenvalues require a square matrix.')
+  const upper = x.every((row, i) => row.every((entry, j) => i <= j || !entry.n))
+  const lower = x.every((row, i) => row.every((entry, j) => i >= j || !entry.n))
+  if (!upper && !lower) throw Error('For matrices larger than 2 × 2, use a triangular matrix.')
+  const eigenvalues = x.map((row, i) => row[i])
+  steps.push({
+    text: 'A triangular matrix has its eigenvalues on the diagonal. Repeated entries count toward algebraic multiplicity.',
+    rule: 'λᵢ = Aᵢᵢ',
+    cells: [eigenvalues],
+  })
+  if (op === 'eigenvalues')
+    return {
+      value: { kind: 'matrix', cells: [eigenvalues] } as Value,
+      explanation: 'Read the diagonal eigenvalues with multiplicity.',
+    }
+  const basis = [
+    ...new Map(eigenvalues.map((lambda) => [String(lambda), lambda])).values(),
+  ].flatMap((lambda) => {
+    const shifted = x.map((row, i) => row.map((entry, j) => (i === j ? entry.sub(lambda) : entry)))
+    const { cells, rank } = reduceRows(shifted, x.length)
+    const pivots = cells.slice(0, rank).map((row) => row.findIndex((entry) => entry.n))
+    const free = eigenvalues.map((_, i) => i).filter((i) => !pivots.includes(i))
+    steps.push({
+      text: 'Count occurrences on the diagonal for algebraic multiplicity and free variables for geometric multiplicity.',
+      rule: 'GM = dim ker(A − λI)',
+      substitution: `λ = ${lambda} · AM = ${eigenvalues.filter((value) => !value.sub(lambda).n).length} · GM = ${free.length}`,
+      cells,
+    })
+    return free.map((column) => ({
+      lambda,
+      vector: eigenvalues.map((_, i) =>
+        i === column ? one : pivots.includes(i) ? cells[pivots.indexOf(i)][column].neg() : zero,
+      ),
+    }))
+  })
+  if (op === 'diagonalize' && basis.length !== x.length)
+    throw Error('This matrix does not have enough independent eigenvectors to diagonalize.')
+  const cells =
+    op === 'diagonalize'
+      ? x.map((row, i) => row.map((_, j) => (i === j ? basis[i].lambda : zero)))
+      : x.map((_, i) => basis.map(({ vector }) => vector[i]))
+  return {
+    value: { kind: 'matrix', cells } as Value,
+    explanation:
+      op === 'diagonalize' ? 'Read the diagonal form.' : 'Each column is an eigenvector.',
+  }
+}
 
 function eigen2(cells: Fraction[][]) {
   if (cells.length !== 2 || cells[0].length !== 2)
@@ -45,6 +98,7 @@ export function spectralOperation(
   x: Fraction[][],
   steps: Step[],
 ) {
+  if (x.length > 2 || x[0].length > 2) return triangularSpectrum(x, op, steps)
   const start = (text: string) => steps.push({ text, stage: 'inputs' })
   const finish = (value: Value, explanation: string) => ({ value, explanation })
   const spectrum = eigen2(x)

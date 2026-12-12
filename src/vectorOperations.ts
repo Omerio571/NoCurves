@@ -61,13 +61,13 @@ export function vectorMeasurement(
     measured.forEach((value, axis) => {
       steps.push({
         phase: 'Square the components',
-        text: 'Find the squared contribution from the ' + 'xyz'[axis] + ' component.',
-        rule: `‖v‖² includes v₍${'xyz'[axis]}₎²`,
+        text: 'Square component ' + (axis + 1) + '.',
+        rule: '‖v‖² includes vᵢ²',
         formula: '(' + value + ')² = ' + value.mul(value),
         active: [axis],
         arrows: [
           {
-            label: 'Component ' + 'xyz'[axis],
+            label: 'Component ' + (axis + 1),
             end: measured.map((entry, index) => (index === axis ? entry : new Fraction(0n))),
           },
         ],

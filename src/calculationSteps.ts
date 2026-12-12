@@ -115,10 +115,11 @@ function operationNotation(equation: Equation, names: string[]) {
   return operation.label + '(' + names.join(', ') + ')'
 }
 
-export function equationNotation(equation: Equation) {
+export function equationNotation(equation: Equation, operands?: string[]) {
+  if (equation.op === 'expression' && equation.a.includes('=')) return equation.a
   const operation = operations.find((item) => item.id === equation.op)!
   const names = [equation.a, equation.b, equation.c ?? ''].slice(0, operation.inputs.length)
-  return equation.name + ' = ' + operationNotation(equation, names)
+  return equation.name + ' = ' + operationNotation(equation, operands ?? names)
 }
 
 export function substitutedNotation(equation: Equation, operands: Value[]) {

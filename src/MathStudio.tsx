@@ -4,8 +4,9 @@ import { CalculationPanel } from './CalculationPanel.tsx'
 import { CalculationStepPanel } from './CalculationStepPanel.tsx'
 import { ObjectCard, EquationCard } from './WorkspacePanel.tsx'
 import { ReorderList } from './ReorderList.tsx'
-import { reorderItems } from './workspaceEditing.ts'
+import { copyWorkspaceObject, reorderItems } from './workspaceEditing.ts'
 import { renameReference } from './expressionSyntax.ts'
+import { SymbolPad } from './SymbolPad.tsx'
 import { applyDraggedCoordinates } from './coordinateSnap.ts'
 import { graphStyle } from './config/graph.ts'
 import type { DragPrecision } from './config/dragPrecision.ts'
@@ -74,6 +75,7 @@ export function MathStudio({
 }) {
   const [graphFocused, setGraphFocused] = useState(false)
   const [showTools, setShowTools] = useState<boolean>()
+  const [symbolTarget, setSymbolTarget] = useState<HTMLInputElement | null>(null)
   const visualization = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -251,7 +253,16 @@ export function MathStudio({
     }))
   }
   return (
-    <div className={graphFocused ? 'studio studio-graph-focus' : 'studio'}>
+    <div
+      className={graphFocused ? 'studio studio-graph-focus' : 'studio'}
+      onFocusCapture={(event) => {
+        if (
+          event.target instanceof HTMLInputElement &&
+          event.target.hasAttribute('data-math-input')
+        )
+          setSymbolTarget(event.target)
+      }}
+    >
       <section className="panel workspace">
         <div className="panel-header">
           <h2>Workspace</h2>
@@ -259,90 +270,121 @@ export function MathStudio({
         <fieldset className="workspace-body workspace-fields">
           <fieldset disabled={Boolean(guidedDemo)} className="workspace-fields">
             <div className="section-label">Objects</div>
-            <div className="add-objects">
-              {(['scalar', 'vector', 'matrix'] as const).map((kind) => (
-                <button key={kind} onClick={() => addObject(kind)}>
-                  + {kind[0].toUpperCase() + kind.slice(1)}
-                </button>
-              ))}
-            </div>
-            {workspace.objects.length === 0 && (
-              <p className="empty">Add a scalar, vector, or matrix to start.</p>
-            )}
-            <ReorderList
-              items={workspace.objects}
-              identify={(item) => item.id}
-              label={(item) => item.kind + ' ' + item.name}
-              move={
-                guidedDemo
-                  ? undefined
-                  : (from, to) =>
-                      updateWorkspace((current) => ({
-                        ...current,
-                        objects: reorderItems(current.objects, from, to),
-                      }))
-              }
-            >
-              {(object, reorder, i) => (
-                <ObjectCard
-                  reorder={reorder}
-                  object={object}
-                  given={givenIds?.has(object.id)}
-                  cueHighlighted={frame?.highlight?.includes(object.name)}
-                  reference={scene.showReferences}
-                  activeCells={step?.operandFocus?.filter(
-                    (focus) =>
-                      [equation?.a, equation?.b, equation?.c][focus.operand] === object.name,
-                  )}
-                  activeComponent={
-                    !step?.operandFocus &&
-                    object.kind === 'vector' &&
-                    (equation?.a === object.name || equation?.b === object.name)
-                      ? (step?.visual?.axis ?? (step?.arrows ? step.active?.[0] : undefined))
-                      : undefined
-                  }
-                  color={graphStyle.objectColors[i % graphStyle.objectColors.length]}
-                  error={result.errors.get(object.id)}
-                  toggleVisibility={() =>
-                    updateWorkspace((current) => ({
-                      ...current,
-                      objects: current.objects.map((item) =>
-                        item.id === object.id ? { ...item, hidden: !item.hidden } : item,
-                      ),
-                    }))
-                  }
-                  remove={() =>
-                    updateWorkspace((current) => ({
-                      ...current,
-                      objects: current.objects.filter((item) => item.id !== object.id),
-                    }))
-                  }
-                  update={(next) =>
-                    updateWorkspace((current) => ({
-                      ...current,
-                      objects: current.objects.map((item) => {
-                        if (item.id === object.id) return next
-                        if (object.kind !== 'scalar' || object.name === next.name) return item
-                        return {
-                          ...item,
-                          cells: item.cells.map((row) =>
-                            row.map((cell) => renameReference(cell, object.name, next.name)),
-                          ),
+            {(['scalar', 'vector', 'matrix', 'variable'] as const).map((kind) => {
+              const items = workspace.objects.filter(
+                (object) => (object.preset === 'variable' ? 'variable' : object.kind) === kind,
+              )
+              const title = kind === 'matrix' ? 'Matrices' : objectPresets[kind].label + 's'
+              return (
+                <section key={kind} className="workspace-object-group" aria-label={title}>
+                  <div className="workspace-object-heading">
+                    <h3>{title}</h3>
+                    <button type="button" className="secondary" onClick={() => addObject(kind)}>
+                      + {objectPresets[kind].label}
+                    </button>
+                  </div>
+                  <ReorderList
+                    items={items}
+                    identify={(item) => item.id}
+                    label={(item) => item.kind + ' ' + item.name}
+                    move={
+                      guidedDemo
+                        ? undefined
+                        : (from, to) =>
+                            updateWorkspace((current) => ({
+                              ...current,
+                              objects: reorderItems(
+                                current.objects,
+                                current.objects.findIndex(({ id }) => id === items[from].id),
+                                current.objects.findIndex(({ id }) => id === items[to].id),
+                              ),
+                            }))
+                    }
+                  >
+                    {(object, reorder) => (
+                      <ObjectCard
+                        reorder={reorder}
+                        object={object}
+                        given={givenIds?.has(object.id)}
+                        cueHighlighted={frame?.highlight?.includes(object.name)}
+                        reference={scene.showReferences}
+                        activeCells={step?.operandFocus?.filter(
+                          (focus) =>
+                            [equation?.a, equation?.b, equation?.c][focus.operand] === object.name,
+                        )}
+                        activeComponent={
+                          !step?.operandFocus &&
+                          object.kind === 'vector' &&
+                          (equation?.a === object.name || equation?.b === object.name)
+                            ? (step?.visual?.axis ?? (step?.arrows ? step.active?.[0] : undefined))
+                            : undefined
                         }
-                      }),
-                      equations: current.equations.map((item) => ({
-                        ...item,
-                        a: renameReference(item.a, object.name, next.name),
-                        b: renameReference(item.b, object.name, next.name),
-                        c: item.c && renameReference(item.c, object.name, next.name),
-                      })),
-                    }))
-                  }
-                />
-              )}
-            </ReorderList>
+                        color={
+                          graphStyle.objectColors[
+                            workspace.objects.indexOf(object) % graphStyle.objectColors.length
+                          ]
+                        }
+                        error={result.errors.get(object.id)}
+                        toggleVisibility={() =>
+                          updateWorkspace((current) => ({
+                            ...current,
+                            objects: current.objects.map((item) =>
+                              item.id === object.id ? { ...item, hidden: !item.hidden } : item,
+                            ),
+                          }))
+                        }
+                        duplicate={() => {
+                          const id = crypto.randomUUID()
+                          updateWorkspace((current) => ({
+                            ...current,
+                            objects: copyWorkspaceObject(current, object.id, id),
+                          }))
+                        }}
+                        remove={() =>
+                          updateWorkspace((current) => ({
+                            ...current,
+                            objects: current.objects.filter((item) => item.id !== object.id),
+                          }))
+                        }
+                        update={(next) =>
+                          updateWorkspace((current) => ({
+                            ...current,
+                            objects: current.objects.map((item) => {
+                              if (item.id === object.id) return next
+                              if (object.kind !== 'scalar' || object.name === next.name) return item
+                              return {
+                                ...item,
+                                cells: item.cells.map((row) =>
+                                  row.map((cell) => renameReference(cell, object.name, next.name)),
+                                ),
+                              }
+                            }),
+                            equations: current.equations.map((item) => ({
+                              ...item,
+                              a: renameReference(item.a, object.name, next.name),
+                              b: renameReference(item.b, object.name, next.name),
+                              c: item.c && renameReference(item.c, object.name, next.name),
+                            })),
+                          }))
+                        }
+                      />
+                    )}
+                  </ReorderList>
+                </section>
+              )
+            })}
           </fieldset>
-          <div className="section-label equations-label">Equations</div>
+          <div className="equations-heading">
+            <div className="section-label">Equations</div>
+            <button
+              type="button"
+              className="secondary"
+              disabled={guidedDemo}
+              onClick={() => addEquation('expression')}
+            >
+              + Expression
+            </button>
+          </div>
           {workspace.equations.length === 0 && (
             <p className="empty">Choose an operation from the toolbox.</p>
           )}
@@ -615,6 +657,7 @@ export function MathStudio({
           </aside>
         </div>
       </section>
+      {!guidedDemo && <SymbolPad target={symbolTarget} />}
     </div>
   )
 }

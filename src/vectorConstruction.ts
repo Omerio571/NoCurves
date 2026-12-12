@@ -30,6 +30,7 @@ export function constructionSteps(
     (equation.op !== 'add' && equation.op !== 'subtract') ||
     a?.kind !== 'vector' ||
     b?.kind !== 'vector' ||
+    a.cells.length > 3 ||
     a.exact ||
     b.exact
   )

@@ -2,6 +2,30 @@ import { calculate } from './operations.ts'
 import { operations } from './operationDefinitions.ts'
 import { evaluateExpression } from './workspaceExpression.ts'
 import type { Equation, Operation, Value } from './mathObjects.ts'
+import type { Workspace } from './storage.ts'
+
+export function copyWorkspaceObject(workspace: Workspace, sourceId: string, id: string) {
+  const source = workspace.objects.find((object) => object.id === sourceId)
+  if (!source) return workspace.objects
+  const names = new Set([...workspace.objects, ...workspace.equations].map(({ name }) => name))
+  const base = source.name || source.kind
+  const first = base[0]
+  const alphabet = /[A-Z]/.test(first) ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'abcdefghijklmnopqrstuvwxyz'
+  const start = alphabet.indexOf(first) + 1
+  const candidates = alphabet.slice(start) + alphabet.slice(0, start)
+  const nextLetter = [...candidates].find((letter) => !names.has(letter))
+  let suffix = 2
+  if (!nextLetter) {
+    while (names.has(base + suffix)) suffix++
+  }
+  const copy = {
+    ...source,
+    id,
+    name: nextLetter ?? base + suffix,
+    cells: source.cells.map((row) => [...row]),
+  }
+  return workspace.objects.flatMap((object) => (object.id === sourceId ? [object, copy] : [object]))
+}
 
 export function equationOperationChoices(
   equation: Equation,

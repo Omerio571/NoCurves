@@ -1,10 +1,14 @@
-import { parseCell, validName } from './arithmetic.ts'
+import { parseCell, validName, zero } from './arithmetic.ts'
 import type { ObjectEntry, Equation, Value } from './mathObjects.ts'
 import { operations } from './operationDefinitions.ts'
 import { calculate } from './operations.ts'
 import { formulas } from './formulas.ts'
 import type { Kind } from './mathObjects.ts'
-import { ensureOperand, evaluateExpression } from './workspaceExpression.ts'
+import {
+  ensureOperand,
+  evaluateExpression,
+  evaluateWorkspaceEquation,
+} from './workspaceExpression.ts'
 
 export function evaluate(objects: ObjectEntry[], equations: Equation[]) {
   const values = new Map<string, Value>()
@@ -36,8 +40,15 @@ export function evaluate(objects: ObjectEntry[], equations: Equation[]) {
     stack.push(name)
     try {
       if (object) {
-        if (object.preset === 'variable' && !object.cells[0][0].trim())
-          throw Error('Enter a value for ' + name + ' when you are ready to calculate.')
+        if (object.preset === 'variable' && !object.cells[0][0].trim()) {
+          const value: Value = {
+            kind: 'scalar',
+            cells: [[zero]],
+            exact: { type: 'expression', text: name },
+          }
+          values.set(name, value)
+          return value
+        }
         const value: Value =
           object.kind === 'scalar'
             ? ensureOperand(
@@ -58,7 +69,7 @@ export function evaluate(objects: ObjectEntry[], equations: Equation[]) {
           operations.find((item) => item.id === equation.op)!.inputs
         const result =
           equation.op === 'expression'
-            ? evaluateExpression(equation.a, read)
+            ? evaluateWorkspaceEquation(equation.a, read)
             : (() => {
                 const operands = inputs.map((kinds, index) =>
                   readOperand([equation.a, equation.b, equation.c ?? ''][index], kinds, index),

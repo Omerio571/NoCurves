@@ -116,14 +116,12 @@ function App() {
             type="button"
             className="brand"
             onClick={showWorkspaces}
-            aria-label="No Curves workspaces"
+            aria-label="Moncurves workspaces"
           >
             <span className="brand-mark" aria-hidden="true">
               ∠
             </span>
-            <span>
-              no curves<span className="brand-dot">.</span>
-            </span>
+            <span>Moncurves</span>
           </button>
           <nav aria-label="Sandbox navigation">
             <button
@@ -139,42 +137,44 @@ function App() {
               <i />
               {saved ? 'Saved locally' : 'Local storage unavailable'}
             </span>
-            <select
-              className="reading-size"
-              aria-label="Studio text size"
-              title="Studio text size"
-              value={readingSize}
-              onChange={(event) => {
-                const readingSize = event.target.value as Saved['readingSize']
-                setData((current) => ({ ...current, readingSize }))
-              }}
-            >
-              <option value="compact">Text 90%</option>
-              <option value="default">Text 100%</option>
-              <option value="large">Text 115%</option>
-              <option value="extra-large">Text 130%</option>
-            </select>
-            <button
-              type="button"
-              className="theme-toggle"
-              aria-label="Dark theme"
-              aria-pressed={darkTheme}
-              title={darkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
-              onClick={() =>
-                setData((current) => ({ ...current, theme: darkTheme ? 'light' : 'dark' }))
-              }
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                {darkTheme ? (
-                  <path d="M20.5 14.4A8.7 8.7 0 0 1 9.6 3.5a8.8 8.8 0 1 0 10.9 10.9Z" />
-                ) : (
-                  <>
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" />
-                  </>
-                )}
-              </svg>
-            </button>
+            <div className="display-controls" role="group" aria-label="Display settings">
+              <select
+                className="reading-size"
+                aria-label="Studio text size"
+                title="Studio text size"
+                value={readingSize}
+                onChange={(event) => {
+                  const readingSize = event.target.value as Saved['readingSize']
+                  setData((current) => ({ ...current, readingSize }))
+                }}
+              >
+                <option value="compact">Text 90%</option>
+                <option value="default">Text 100%</option>
+                <option value="large">Text 115%</option>
+                <option value="extra-large">Text 130%</option>
+              </select>
+              <button
+                type="button"
+                className="theme-toggle"
+                aria-label="Dark theme"
+                aria-pressed={darkTheme}
+                title={darkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+                onClick={() =>
+                  setData((current) => ({ ...current, theme: darkTheme ? 'light' : 'dark' }))
+                }
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {darkTheme ? (
+                    <path d="M20.5 14.4A8.7 8.7 0 0 1 9.6 3.5a8.8 8.8 0 1 0 10.9 10.9Z" />
+                  ) : (
+                    <>
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" />
+                    </>
+                  )}
+                </svg>
+              </button>
+            </div>
           </div>
         </header>
         {data.mode === 'sandbox-picker' ? (

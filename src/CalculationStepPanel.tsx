@@ -1,8 +1,15 @@
 import { equationNotation, substitutedNotation } from './calculationSteps.ts'
-import type { Equation, Step, Value } from './mathObjects.ts'
+import type { Equation, Kind, Step, Value } from './mathObjects.ts'
 import { operations } from './operationDefinitions.ts'
 import { Matrix, ReadValue } from './WorkspacePanel.tsx'
 import { MathFormula } from './MathFormula.tsx'
+import { SubstitutedEquation } from './SubstitutedEquation.tsx'
+
+const valueGroups: { kind: Kind; title: string; singular: string }[] = [
+  { kind: 'scalar', title: 'Scalars', singular: 'Scalar' },
+  { kind: 'vector', title: 'Vectors', singular: 'Vector' },
+  { kind: 'matrix', title: 'Matrices', singular: 'Matrix' },
+]
 
 function entrySymbol(row: number, column: number, columns: number, compact: boolean) {
   return compact ? 'abcdefghi'[row * columns + column] : `a${row + 1},${column + 1}`
@@ -92,7 +99,7 @@ export function CalculationStepPanel({
     : operands.map((_, i) => 'Input ' + (i + 1))
   const inputs = names.flatMap((name, i) => {
     const value = values.get(name) ?? operands[i]
-    return value ? [{ name, value }] : []
+    return value ? [{ name, value, operandIndex: i }] : []
   })
   const inputValues =
     equation && inputs.length === names.length
@@ -119,25 +126,61 @@ export function CalculationStepPanel({
   const generalOnly = gramSchmidt && step.inputPresentation === 'general'
   const previousMatrix =
     gramSchmidt && previousStep?.inputPresentation === 'substituted' ? inputs[0]?.value : undefined
-  const matrixArgument =
-    step.stage === 'inputs' &&
-    !generalOnly &&
+  const bracketedSubstitution =
+    equation &&
+    inputValues &&
+    substitution === inputValues &&
     !readingColumns &&
-    inputs.length === 1 &&
-    inputs[0].value.kind === 'matrix' &&
-    inputValues
-      ? inputs[0].value
-      : undefined
-  const argumentMarker = '\u0000'
-  const matrixCall =
-    matrixArgument && equation
-      ? equationNotation({ ...equation, a: argumentMarker }).split(argumentMarker)
-      : undefined
+    inputs.some(({ value }) => value.kind !== 'scalar')
   const previousFormula = previousStep?.working
     ? previousStep.rule
     : (previousStep?.substitution ?? previousStep?.formula ?? previousStep?.rule)
   const showPrevious =
     gramSchmidt && previousStep && (previousMatrix || previousFormula || previousStep.cells)
+  const resultKind = step.scalar ? 'scalar' : result?.kind
+  const resultLabel = valueGroups.find(({ kind }) => kind === resultKind)?.singular
+  const showSubstitutedInputs = step.inputPresentation === 'substituted'
+
+  function renderInputs(compareMatrices: boolean) {
+    return valueGroups.map(({ kind, title }) => {
+      const group = relevantInputs.filter(({ value }) => value.kind === kind)
+      if (!group.length) return null
+      return (
+        <div className="step-value-group" key={kind}>
+          <h4>{title}</h4>
+          <dl>
+            {group.map(({ name, value, operandIndex }) => {
+              const compare = compareMatrices && gramSchmidt && value.kind === 'matrix'
+              const activeColumns = (step.operandFocus ?? []).flatMap(({ operand, column }) =>
+                operand === operandIndex && column !== undefined ? [column] : [],
+              )
+              return (
+                <div key={name} className={compare ? 'matrix-input-item' : undefined}>
+                  <dt className={compare ? 'sr-only' : undefined}>{name}</dt>
+                  <dd>
+                    {compare ? (
+                      <GramSchmidtInput
+                        name={name}
+                        value={value}
+                        showActual={!generalOnly}
+                        activeColumns={activeColumns}
+                      />
+                    ) : (
+                      <ReadValue
+                        {...value}
+                        scalar={kind === 'scalar'}
+                        activeColumns={activeColumns}
+                      />
+                    )}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        </div>
+      )
+    })
+  }
 
   return (
     <div className="step-sidebar-content">
@@ -163,15 +206,11 @@ export function CalculationStepPanel({
         <p>{step.text}</p>
         {rule && <MathFormula text={rule} />}
       </section>
-      {!generalOnly && (matrixCall || substitution || step.cells || step.working) && (
+      {!generalOnly && (substitution || step.cells || step.working) && (
         <section className="step-sidebar-section" aria-label="Calculation with values">
           <h3>{step.stage === 'result' ? 'Result' : 'With values'}</h3>
-          {matrixCall && matrixArgument ? (
-            <div className="formula matrix-in-formula">
-              <span>{matrixCall[0]}</span>
-              <ReadValue {...matrixArgument} />
-              <span>{matrixCall[1]}</span>
-            </div>
+          {bracketedSubstitution ? (
+            <SubstitutedEquation equation={equation} operands={inputs.map(({ value }) => value)} />
           ) : step.working ? (
             <ol className="calculation-working">
               {step.working.map(({ label, equation }) => (
@@ -182,20 +221,28 @@ export function CalculationStepPanel({
               ))}
             </ol>
           ) : readingColumns ? (
-            <div className="matrix-in-formula">
-              {readingColumns[0].map((_, column) => (
-                <div className="formula matrix-in-formula" key={column}>
-                  <span>v{column + 1} =</span>
-                  <ReadValue cells={readingColumns.map((row) => [row[column]])} />
-                </div>
-              ))}
+            <div className="step-value-group">
+              <h4>Vectors</h4>
+              <div className="matrix-in-formula">
+                {readingColumns[0].map((_, column) => (
+                  <div className="formula matrix-in-formula" key={column}>
+                    <span>v{column + 1} =</span>
+                    <ReadValue cells={readingColumns.map((row) => [row[column]])} />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             substitution && <MathFormula text={substitution} />
           )}
-          {step.cells && !matrixArgument && !readingColumns && (
+          {showSubstitutedInputs && renderInputs(false)}
+          {step.cells && !bracketedSubstitution && !readingColumns && (
             <div className={step.working ? 'calculation-working-result' : undefined}>
-              {step.working && <span>{step.workingResultLabel ?? 'Result'}</span>}
+              {(resultLabel || step.working) && (
+                <span className="step-value-type">
+                  {step.workingResultLabel ?? resultLabel ?? 'Result'}
+                </span>
+              )}
               <ReadValue
                 cells={step.cells}
                 active={step.active}
@@ -209,32 +256,7 @@ export function CalculationStepPanel({
       {relevantInputs.length > 0 && (
         <section className="step-sidebar-section step-sidebar-inputs" aria-label="Input objects">
           <h3>Inputs</h3>
-          <dl>
-            {relevantInputs.map(({ name, value }, index) =>
-              gramSchmidt && value.kind === 'matrix' ? (
-                <div key={name} className="matrix-input-item">
-                  <dt className="sr-only">{name}</dt>
-                  <dd>
-                    <GramSchmidtInput
-                      name={name}
-                      value={value}
-                      showActual={!generalOnly}
-                      activeColumns={(step.operandFocus ?? []).flatMap(({ operand, column }) =>
-                        operand === index && column !== undefined ? [column] : [],
-                      )}
-                    />
-                  </dd>
-                </div>
-              ) : (
-                <div key={name}>
-                  <dt>{name}</dt>
-                  <dd>
-                    <ReadValue {...value} scalar={value.kind === 'scalar'} />
-                  </dd>
-                </div>
-              ),
-            )}
-          </dl>
+          {renderInputs(true)}
         </section>
       )}
     </div>

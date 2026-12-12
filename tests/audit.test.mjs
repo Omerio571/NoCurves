@@ -20,6 +20,67 @@ const cells = (value) => value.cells.map((row) => row.map(String))
 const output = (op, a, b) => cells(calculate(op, a, b).value)
 const dimensions = [1, 2, 3]
 
+test('a general variable stays symbolic until a value is supplied', () => {
+  const variable = { id: 'lambda', kind: 'scalar', preset: 'variable', name: 'λ', cells: [['']] }
+  const equation = { name: 'w', op: 'expression', a: '2λ + 1', b: '' }
+  const symbolic = evaluate([variable], [equation])
+  assert.equal(symbolic.errors.size, 0)
+  assert.match(symbolic.values.get('w').exact.text, /λ/)
+  assert.equal(symbolic.values.get('w').exact.numeric, undefined)
+  const numeric = evaluate([{ ...variable, cells: [['3']] }], [equation])
+  assert.deepEqual(cells(numeric.values.get('w')), [['7']])
+})
+
+test('workspace equalities evaluate the difference with named inputs and radicals', () => {
+  const objects = [2, 1, 1].map((value, index) => ({
+    id: String(index),
+    name: 'x_' + (index + 1),
+    kind: 'scalar',
+    cells: [[String(value)]],
+  }))
+  const equation = { name: 'w', op: 'expression', a: '2*x_1 - sqrt(3)*x_2 + 4*x_3 = 7', b: '' }
+  const result = evaluate(objects, [equation])
+  assert.equal(result.errors.size, 0)
+  assert.ok(Math.abs(result.values.get('w').exact.numeric - (1 - Math.sqrt(3))) < 1e-9)
+  assert.match(result.calculations.get('w').steps.at(-1).text, /is zero/)
+  const invalid = evaluate(objects, [{ ...equation, a: 'x_1 = 2 = 3' }])
+  assert.match(invalid.errors.get('w'), /one equals sign/)
+})
+
+test('worksheet notation handles multiplication by adjacency, transpose, trace, and absolute value', () => {
+  const matrixValue = {
+    id: 'A',
+    name: 'A',
+    kind: 'matrix',
+    cells: [
+      ['3', '1', '-2'],
+      ['4', '5', '0'],
+      ['2', '1', '-1'],
+    ],
+  }
+  const equations = [
+    { name: 'traceResult', op: 'expression', a: 'tr(Aᵀ − 2[1,0,0;0,1,0;0,0,1])' },
+    { name: 'sineResult', op: 'expression', a: 'sin(0) + |-2|' },
+    { name: 'planeResult', op: 'expression', a: '2(1,2,3) + (1,0,-3) = (3,4,3)' },
+  ]
+  const result = evaluate([matrixValue], equations)
+  assert.equal(result.errors.size, 0)
+  assert.deepEqual(cells(result.values.get('traceResult')), [['1']])
+  assert.equal(result.values.get('sineResult').exact.numeric, 2)
+  assert.deepEqual(cells(result.values.get('planeResult')), [['0'], ['0'], ['0']])
+})
+
+test('matrix operations enforce the 3 by 3 limit and keep triangular multiplicity', () => {
+  assert.throws(() => calculate('rankNullity', matrix([1, 0, 0, 0])), /up to three/)
+  const triangular = matrix([4, 1, 0], [0, 4, 0], [0, 0, 2])
+  assert.deepEqual(cells(calculate('eigenvalues', triangular).value), [['4', '4', '2']])
+  assert.ok(
+    calculate('eigenvectors', triangular).steps.some(
+      ({ substitution }) => substitution === 'λ = 4 · AM = 2 · GM = 1',
+    ),
+  )
+})
+
 test('all scalar, vector and matrix multiplication combinations use explicit operand rules', () => {
   const values = [scalar('-1/2'), vector(1, -2), matrix([1, 2], [0, -1])]
   assert.deepEqual(output('multiply', values[0], scalar('0.5')), [['-1/4']])

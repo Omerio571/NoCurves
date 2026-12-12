@@ -295,10 +295,15 @@ export function makeGraphScene(
   }
 
   // Keep hidden inputs available while constructing the current calculation.
-  const visiblePlots = plots.filter((plot) => !hiddenPlots.has(plot))
-  const dimension = Math.max(1, ...[...visiblePlots, ...guides].map((plot) => plot.coords.length))
+  const plottable = (plot: Plot) => plot.coords.length <= 3 && (plot.start?.length ?? 0) <= 3
+  const visiblePlots = plots.filter((plot) => !hiddenPlots.has(plot) && plottable(plot))
+  const visibleGuides = guides.filter(plottable)
+  const dimension = Math.max(
+    1,
+    ...[...visiblePlots, ...visibleGuides].map((plot) => plot.coords.length),
+  )
   const grid: Plot[] =
-    transform || area
+    (transform || area) && basis.length <= 3
       ? basis.map((coords, i) => {
           const identity = coords.map((_, j) => Number(i === j))
           return {
@@ -315,10 +320,10 @@ export function makeGraphScene(
 
   return {
     plots: visiblePlots,
-    motion: [...visiblePlots, ...guides, ...grid],
+    motion: [...visiblePlots, ...visibleGuides, ...grid],
     fit: [
       ...visiblePlots,
-      ...guides,
+      ...visibleGuides,
       ...(area
         ? [
             { name: '$unit-square-corner', coords: [1, 1], color: resultColor },
@@ -330,7 +335,7 @@ export function makeGraphScene(
           ]
         : []),
     ],
-    grid: transform && (!showReferences || showResult),
+    grid: transform && basis.length <= 3 && (!showReferences || showResult),
     showReferences,
     area,
     areaReference: determinantArea && instructional,

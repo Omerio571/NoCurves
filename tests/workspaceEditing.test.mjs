@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { evaluate } from '../src/math.ts'
-import { equationOperationChoices, reorderItems } from '../src/workspaceEditing.ts'
+import {
+  copyWorkspaceObject,
+  equationOperationChoices,
+  reorderItems,
+} from '../src/workspaceEditing.ts'
+
+test('duplicates use the next unused letter across objects and equations', () => {
+  const source = { id: 'a', name: 'A', kind: 'matrix', cells: [['1']] }
+  const workspace = {
+    objects: [source, { ...source, id: 'b', name: 'B' }],
+    equations: [{ name: 'C' }],
+  }
+  const [, copy] = copyWorkspaceObject(workspace, 'a', 'copy')
+  assert.equal(copy.name, 'D')
+  assert.deepEqual(copy.cells, source.cells)
+  assert.notEqual(copy.cells[0], source.cells[0])
+})
 
 const objects = [
   { id: 'a', name: 'a', kind: 'vector', cells: [['2'], ['3']] },

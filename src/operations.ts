@@ -1,5 +1,6 @@
 import { one, rationalPower, rationalRoot, zero } from './arithmetic.ts'
 import type { Fraction } from './arithmetic.ts'
+import { mathDisplay } from './config/math.ts'
 import { determinant, reduceRows } from './matrixAlgorithms.ts'
 import { matrixApplication } from './matrixApplications.ts'
 import { spectralOperation } from './spectralOperations.ts'
@@ -14,9 +15,9 @@ function assertShape(value: Value) {
     columns = value.cells[0]?.length ?? 0
   if (
     rows < 1 ||
-    rows > 3 ||
+    rows > mathDisplay.maxDimension ||
     columns < 1 ||
-    columns > 3 ||
+    columns > mathDisplay.maxDimension ||
     value.cells.some((row) => row.length !== columns)
   ) {
     throw Error(
@@ -351,8 +352,8 @@ export function calculate(
     })
     left.forEach((value, i) =>
       steps.push({
-        text: 'Multiply the two components along the ' + 'xyz'[i] + ' axis.',
-        rule: `p₍${'xyz'[i]}₎ = u₍${'xyz'[i]}₎ × v₍${'xyz'[i]}₎`,
+        text: 'Multiply component ' + (i + 1) + ' from each vector.',
+        rule: 'pᵢ = uᵢ × vᵢ',
         formula: value + ' × (' + right[i] + ') = ' + value.mul(right[i]),
         active: [i],
         arrows: [
@@ -492,7 +493,7 @@ export function calculate(
             ...focus.arrows,
             b!.kind === 'vector'
               ? {
-                  label: 'Output ' + 'xyz'[i] + ' component',
+                  label: 'Output component ' + (i + 1),
                   end: x.map((_, k) => (i === k ? result : zero)),
                 }
               : { label: 'Entry (' + (i + 1) + ', ' + (j + 1) + ')', end: [result], scalar: true },

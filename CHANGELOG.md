@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.3.0 · Moncurves
+
+- Renamed the standalone Full Sandbox edition to Moncurves and grouped objects into scalars, vectors, matrices, and variables.
+- Added object duplication with automatic names that skip letters already in use.
+- Added a floating math keypad, symbolic variables, and expression support for equalities, radicals, powers, transpose, and common functions.
+- Formatted substituted operands as bracketed vectors and matrices, including row vectors for transposed operands.
+- Grouped calculation inputs by type and kept matrix editing and calculations within three rows and columns.
+
+## Earlier development
+
 - Added the Full Sandbox edition with saved workspaces and interactive formula explanations. Professor Lambda appears in formula explanations.
 
 - Professor Lambda can read questions and walkthroughs aloud with a local English voice, including while minimized. The minimized portrait is 25% smaller.

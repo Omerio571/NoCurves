@@ -1,15 +1,35 @@
-# No Curves Full Sandbox
+# Moncurves
 
 **Linear algebra. Straight to the point.**
 
-Full Sandbox is the workspace edition of No Curves. Create scalars, vectors, and matrices, build equations, and see exact calculations on a 1D, 2D, or 3D graph. Workspaces can be saved, renamed, and grouped into categories. The app runs locally in the browser.
+Moncurves is the workspace edition of No Curves. Create scalars, vectors, and matrices, build equations, and see exact calculations on a 1D, 2D, or 3D graph. Workspaces can be saved, renamed, and grouped into categories. The app runs locally in the browser.
+
+**Current release · 0.3.0**. Download the static web build or source from [GitHub Releases](https://github.com/Omerio571/NoCurves/releases/tag/v0.3.0). Extract the web ZIP and serve its contents over HTTP.
 
 ## Use Full Sandbox
 
 - Open a saved workspace or create a new one. Add an operation from the Toolbox and use the Steps panel to inspect the rule, substitutions, and exact result.
+- Add objects from their groups in the Workspace. The duplicate icon makes an editable copy and gives it the next available letter.
 - Drag vector tips to edit coordinates. Use **Fit** to frame the graph, the maximize icon to focus on the visualization, and the arrow keys to move between calculation steps.
 - Use the **?** beside an operation to open its interactive formula explanation. Professor Lambda explains the worked example there. **Return to My Work** restores your workspace and playback position.
 - Theme, text size, and drag precision are saved locally. On the same browser and origin, the first launch copies existing No Curves Sandbox workspaces and preferences into this edition's separate storage. Each edition saves changes independently after that.
+
+## Experiment with equations and symbols
+
+Choose **+ Variable** in Workspace, or **Variable** under **Toolbox → Objects**. Leave the value blank for a general variable, or enter a value to define it.
+
+Open the square **Symbols** keypad in the bottom-right corner after selecting any math input. Select part of an expression before clicking **√**, **|x|**, or **‖v‖** to wrap it. If nothing is selected, the cursor lands inside the new symbol. To check an equation, add named scalar inputs and type both sides, for example `2x_1−√(3)x_2+4x_3=7`. A zero difference means the inputs satisfy it. Use **×** between two named variables, such as `x_2×x_3`, so they read as separate names. Sine uses radians.
+
+| Worksheet questions | How to experiment                                                                                                                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1–4                 | Edit input scalars for expression tests. Enter augmented systems as matrices and use RREF or rank and nullity to inspect pivots, contradictions, and free variables.                                                             |
+| 5–14                | Use `ABᵀ` with a multiply symbol between named matrices, `A⁻¹`, `det(...)`, or `tr(...)`. Build the column-replacement matrix by hand for Cramer’s rule. For junction currents, check an equality with a named scalar.           |
+| 15–25               | Use Angle, Cross product, projection, dot product, and RREF. Enter points and polynomial coefficients as vectors. Vary a named parameter in a tuple to sample a line or transformation.                                          |
+| 26–33               | Enter the Wronskian matrix with derivative rows supplied by hand. Compare inputs, outputs, sums, and scaled values to test transformation and vector-space properties. Use matrix multiplication for transformation composition. |
+| 34–41               | Use Eigenvalues and Eigenvectors for supported matrices. Check a candidate with `A×v = 3v`, multiply a transition matrix by a state vector, or use RREF on the steady-state equations with the probability-sum constraint.       |
+| 42–50               | Use Weighted inner product, Gram–Schmidt, projection, and Least squares. Use coefficient vectors for polynomial inner products and `tr(Vᵀ×U)` for the matrix inner product.                                                      |
+
+The workspace evaluates concrete inputs. Classification, proofs, symbolic differentiation, and automatic solving for unknowns are manual. Matrices can have up to three rows and columns. For worksheet questions involving larger shapes, work out dimensions and free-variable counts by hand. Above 2 × 2, the spectral tools support triangular matrices.
 
 ## Run the app
 

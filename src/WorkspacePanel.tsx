@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { mathDisplay } from './config/math.ts'
 import { decimalResult } from './calculationSteps.ts'
 import { EquationSteps } from './EquationSteps.tsx'
 import type { Step } from './mathObjects.ts'
@@ -8,6 +9,11 @@ import { operations } from './math.ts'
 import { equationOperationChoices } from './workspaceEditing.ts'
 import { graphStyle } from './config/graph.ts'
 import type { Equation, ExactDisplay, Fraction, Kind, ObjectEntry, Value } from './math.ts'
+
+function dimensionOptions(current: number) {
+  const sizes = Array.from({ length: mathDisplay.maxDimension }, (_, i) => i + 1)
+  return current > mathDisplay.maxDimension ? [...sizes, current] : sizes
+}
 
 export function Matrix({
   children,
@@ -152,6 +158,7 @@ export function ObjectCard({
   update,
   remove,
   toggleVisibility,
+  duplicate,
 }: {
   object: ObjectEntry
   reorder?: ReactNode
@@ -165,6 +172,7 @@ export function ObjectCard({
   update: (object: ObjectEntry) => void
   remove: () => void
   toggleVisibility?: () => void
+  duplicate?: () => void
 }) {
   const rows = object.cells.length
   const columns = object.cells[0].length
@@ -191,6 +199,7 @@ export function ObjectCard({
       return (
         <input
           key={i + ',' + j}
+          data-math-input
           aria-label={object.name + ' row ' + (i + 1) + ' column ' + (j + 1)}
           spellCheck={false}
           value={value}
@@ -218,6 +227,19 @@ export function ObjectCard({
         {given && <span className="kind given-object">Given</span>}
         <span className="kind">{object.preset === 'variable' ? 'Variable' : object.kind}</span>
         <div className="object-actions">
+          {duplicate && (
+            <button
+              type="button"
+              aria-label={'Duplicate ' + object.name}
+              title="Duplicate object"
+              onClick={duplicate}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="8" y="8" width="12" height="12" rx="2" />
+                <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+              </svg>
+            </button>
+          )}
           {toggleVisibility && (
             <GraphVisibilityButton
               name={object.name}
@@ -251,7 +273,7 @@ export function ObjectCard({
           <label>
             {object.kind === 'vector' ? 'Dimensions' : 'Rows'}{' '}
             <select value={rows} onChange={(event) => resize(Number(event.target.value), columns)}>
-              {[1, 2, 3].map((size) => (
+              {dimensionOptions(rows).map((size) => (
                 <option key={size}>{size}</option>
               ))}
             </select>
@@ -263,7 +285,7 @@ export function ObjectCard({
                 value={columns}
                 onChange={(event) => resize(rows, Number(event.target.value))}
               >
-                {[1, 2, 3].map((size) => (
+                {dimensionOptions(columns).map((size) => (
                   <option key={size}>{size}</option>
                 ))}
               </select>
@@ -345,6 +367,7 @@ export function EquationCard({
   const functionName = functions[operation.id]
   const listId = useId()
   const result = values.get(equation.name)
+  const isEquality = equation.op === 'expression' && equation.a.includes('=')
   const approximation = result && result.exact?.type !== 'root' && decimalResult(result)
   function operand(key: 'a' | 'b' | 'c', kinds: Kind[]) {
     const options = [...values].filter(
@@ -352,13 +375,14 @@ export function EquationCard({
     )
     const expression = operation.id === 'expression'
     const prompt = expression
-      ? '(2 + 3) × v'
+      ? '2*x_1 + sqrt(3) = 7'
       : kinds.includes('scalar')
         ? 'Value or name'
         : kinds.join(' or ')
     return (
       <>
         <input
+          data-math-input
           list={listId + key}
           disabled={readOnly}
           aria-label={
@@ -460,7 +484,7 @@ export function EquationCard({
           value={equation.name}
           onChange={(event) => update({ ...equation, name: event.target.value })}
         />
-        <span className="equals">=</span>
+        {!isEquality && <span className="equals">=</span>}
         {functionName && <span>{functionName}(</span>}
         {operation.id === 'project' && <span>proj</span>}
         {operation.id === 'magnitude' && <span>‖</span>}
@@ -496,7 +520,7 @@ export function EquationCard({
         ) : (
           result && (
             <div className="equation-result">
-              <span>=</span>
+              <span>{isEquality ? 'Difference' : '='}</span>
               <ReadValue
                 cells={result.cells}
                 exact={result.exact}
